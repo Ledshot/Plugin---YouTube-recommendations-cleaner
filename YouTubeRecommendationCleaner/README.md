@@ -1,14 +1,14 @@
 # YouTube Recommendation Cleaner
 
-Version 0.1.1 — an early test build for Chrome (Manifest V3).
+Version 0.1.261203 — an early test build for Chrome (Manifest V3).
 
 ## What it does
 
 On YouTube watch pages, the extension checks recommendations in the right-hand sidebar. It hides a recommendation only when all of the following are true:
 
 - Its age is between 1 hours and 14 days. (was initially 6hrs but too many vids were newer than that.)
-- Its estimated view rate is below 100 views per day.
-- Its view rate is below 5% of the median view rate of the other eligible sidebar recommendations.
+- Its estimated view rate is below 1500 views per day.
+- Its view rate is below 15% of the median view rate of the other eligible sidebar recommendations.
 
 The extension does not contact an external service. It reads the view-count and publication-age text already displayed by YouTube.
 
