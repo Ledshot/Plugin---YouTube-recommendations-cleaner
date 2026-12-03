@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recommendation Cleaner</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <header>
+      <div class="logo">▶</div>
+      <div>
+        <h1>Recommendation Cleaner</h1>
+        <p>YouTube watch-page sidebar</p>
+      </div>
+    </header>
+
+    <section class="toggle-row">
+      <div>
+        <strong>Filtering</strong>
+        <span id="status">Loading…</span>
+      </div>
+      <label class="switch">
+        <input id="enabled" type="checkbox">
+        <span class="slider"></span>
+      </label>
+    </section>
+
+    <section class="rules">
+      <h2>Current rules</h2>
+      <div><span>Video age</span><strong>1 hours – 14 days</strong></div>
+      <div><span>Absolute performance</span><strong>Below 1500 views/day</strong></div>
+      <div><span>Relative performance</span><strong>Below 15% of peer median</strong></div>
+      <div><span>VODs</span><strong>Get that shit out of here.</strong></div>
+    </section>
+
+    <p class="note">A video is hidden only when it meets both performance thresholds. Changes apply automatically on YouTube.</p>
+    <footer>Version 0.1.1 · Local filtering only</footer>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
