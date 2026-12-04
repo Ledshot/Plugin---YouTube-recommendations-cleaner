@@ -19,20 +19,31 @@
     <section class="toggle-row">
       <div>
         <strong>Filtering</strong>
-        <span id="status">Loading…</span>
+        <span id="status-filtering">Loading…</span>
       </div>
       <label class="switch">
-        <input id="enabled" type="checkbox">
+        <input id="enabled-filtering" type="checkbox">
         <span class="slider"></span>
       </label>
     </section>
 
     <section class="rules">
       <h2>Current rules</h2>
-      <div><span>Video age</span><strong>1 hours – 14 days</strong></div>
+      <div><span>Video age</span><strong>1 hours - 14 days</strong></div>
       <div><span>Absolute performance</span><strong>Below 1500 views/day</strong></div>
       <div><span>Relative performance</span><strong>Below 15% of peer median</strong></div>
       <div><span>VODs</span><strong>Get that shit out of here.</strong></div>
+    </section>
+
+    <section class="toggle-row">
+      <div>
+        <strong>Debug mode</strong>
+        <span id="status-debug">Loading…</span>
+      </div>
+      <label class="switch">
+        <input id="enabled-debug" type="checkbox">
+        <span class="slider"></span>
+      </label>
     </section>
 
     <p class="note">A video is hidden only when it meets both performance thresholds. Changes apply automatically on YouTube.</p>

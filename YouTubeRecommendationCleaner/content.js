@@ -15,7 +15,8 @@
   };
 
   const HIDDEN_CLASS = "yt-recommendation-cleaner-hidden";
-  let enabled = true;
+  let enabledfiltering = true;
+  let enableddebug = false;
   let scheduled = false;
   let observer = null;
 
@@ -164,15 +165,13 @@ function evaluate() {
   scheduled = false;
   const cards = getCards();
 
-  //console.log("[Recommendation Cleaner] Evaluate running", cards.length);
-
-  /*console.log("[Recommendation Cleaner] Evaluation started", {
+  debugLog("Evaluation started", {
     enabled,
     cardsFound: cards.length
-  }); */
+  });
 
   // If filtering is disabled, restore anything previously hidden.
-  if (!enabled) {
+  if (!enabledfiltering) {
     cards.forEach(card => card.classList.remove(HIDDEN_CLASS));
     return;
   }
@@ -207,11 +206,11 @@ function evaluate() {
     record => record.data !== null
   );
 
-  /* console.log("[Recommendation Cleaner] Metadata results", {
+  debugLog("Metadata results", {
     total: records.length,
     parsed: comparisonPopulation.length,
     streams: cards.length - records.length
-  }); */
+  });
 
   // Only evaluate recommendations between the configured age limits.
   const eligible = comparisonPopulation.filter(record => {
@@ -222,7 +221,7 @@ function evaluate() {
   });
 
 
-  //console.log("[Recommendation Cleaner] Eligible videos:", eligible.length);
+  debugLog("Eligible videos:", eligible.length);
 
   eligible.forEach(record => {
     const peers = comparisonPopulation
@@ -240,20 +239,18 @@ function evaluate() {
     const belowRelativeThreshold =
       rate < peerMedian * CONFIG.relativeMedianFraction;
 
-  /* 	console.log("[Recommendation Cleaner] Performance check", {
+    debugLog("Performance check", {
       title: record.card.querySelector("h3")?.textContent?.trim() ?? "Unknown title",
       views: record.data.views,
       ageHours: Math.round(record.data.ageHours),
       viewsPerDay: Math.round(rate),
       peerMedian: Math.round(peerMedian),
       absoluteThreshold: CONFIG.maxViewsPerDay,
-      relativeThreshold: Math.round(
-      peerMedian * CONFIG.relativeMedianFraction
-      ),
+      relativeThreshold: Math.round(peerMedian * CONFIG.relativeMedianFraction),
       belowAbsoluteThreshold,
       belowRelativeThreshold,
       willHide: belowAbsoluteThreshold && belowRelativeThreshold
-    }); */
+    });
 
     if (belowAbsoluteThreshold && belowRelativeThreshold) {
       record.card.classList.add(HIDDEN_CLASS);
@@ -290,14 +287,26 @@ function evaluate() {
     scheduleEvaluation();
   }
 
-  chrome.storage.local.get({ enabled: true }, result => {
-    enabled = result.enabled !== false;
+  chrome.storage.local.get({ enabledfiltering: true }, result => {
+    enabled = result.enabledfiltering !== false;
     startObserver();
   });
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && changes.enabled) {
-      enabled = changes.enabled.newValue !== false;
+    if (area === "local" && changes.enabledfiltering) {
+      enabled = changes.enabledfiltering.newValue !== false;
+      scheduleEvaluation();
+    }
+  });
+
+  chrome.storage.local.get({ enableddebug: true }, result => {
+    enabled = result.enableddebug !== false;
+    startObserver();
+  });
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes.enableddebug) {
+      enabled = changes.enableddebug.newValue !== false;
       scheduleEvaluation();
     }
   });
