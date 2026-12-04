@@ -5,9 +5,9 @@
 
   // Initial tuning values. These are intentionally kept in one place.
   const CONFIG = {
-	//sidebarSelector: "ytd-watch-next-secondary-results-renderer",ytd-item-section-renderer.ytd-watch-next-secondary-results-renderer
-	sidebarSelector: "ytd-item-section-renderer.ytd-watch-next-secondary-results-renderer",
-	cardSelector: "yt-lockup-view-model",
+    //sidebarSelector: "ytd-watch-next-secondary-results-renderer",ytd-item-section-renderer.ytd-watch-next-secondary-results-renderer
+    sidebarSelector: "ytd-item-section-renderer.ytd-watch-next-secondary-results-renderer",
+    cardSelector: "yt-lockup-view-model",
     minAgeHours: 1,
     maxAgeDays: 14,
     maxViewsPerDay: 1500,
@@ -20,34 +20,40 @@
   let scheduled = false;
   let observer = null;
 
-function parseCount(value) {
-  if (!value) return null;
+  function debugLog(...args) {
+    if (enableddebug) {
+      console.log("[Recommendation Cleaner]", ...args);
+    }
+  }
 
-  const normalised = value
-    .toLowerCase()
-    .replace(/,/g, "")
-    .trim();
+  function parseCount(value) {
+    if (!value) return null;
 
-  const match = normalised.match(
-    /([\d.]+)\s*(thousand|million|billion|k|m|b)?/i
-  );
+    const normalised = value
+      .toLowerCase()
+      .replace(/,/g, "")
+      .trim();
 
-  if (!match) return null;
+    const match = normalised.match(
+      /([\d.]+)\s*(thousand|million|billion|k|m|b)?/i
+    );
 
-  const number = parseFloat(match[1]);
-  const suffix = (match[2] || "").toLowerCase();
+    if (!match) return null;
 
-  const multipliers = {
-    k: 1_000,
-    thousand: 1_000,
-    m: 1_000_000,
-    million: 1_000_000,
-    b: 1_000_000_000,
-    billion: 1_000_000_000
-  };
+    const number = parseFloat(match[1]);
+    const suffix = (match[2] || "").toLowerCase();
 
-  return number * (multipliers[suffix] || 1);
-}
+    const multipliers = {
+      k: 1_000,
+      thousand: 1_000,
+      m: 1_000_000,
+      million: 1_000_000,
+      b: 1_000_000_000,
+      billion: 1_000_000_000
+    };
+
+    return number * (multipliers[suffix] || 1);
+  }
 
   function parseAgeHours(text) {
     if (!text) return null;
@@ -73,84 +79,84 @@ function parseCount(value) {
   }
 
   function isStream(card) {
-  const cardText = (card.innerText || "").toLowerCase();
+    const cardText = (card.innerText || "").toLowerCase();
 
-  // Check YouTube's thumbnail badges.
-  const badges = [
-    ...card.querySelectorAll(
-      "badge-shape, yt-thumbnail-badge-view-model"
-    )
-  ];
+    // Check YouTube's thumbnail badges.
+    const badges = [
+      ...card.querySelectorAll(
+        "badge-shape, yt-thumbnail-badge-view-model"
+      )
+    ];
 
-  const badgeText = badges
-    .map(badge => (
-      (badge.innerText || "") + " " +
-      (badge.getAttribute("aria-label") || "")
-    ).toLowerCase())
-    .join(" ");
+    const badgeText = badges
+      .map(badge => (
+        (badge.innerText || "") + " " +
+        (badge.getAttribute("aria-label") || "")
+      ).toLowerCase())
+      .join(" ");
 
-  // Current livestreams.
-  if (/\blive\b/.test(badgeText)) {
-    return true;
+    // Current livestreams.
+    if (/\blive\b/.test(badgeText)) {
+      return true;
+    }
+
+    // Past livestreams and stream recordings.
+    if (/\bstreamed\b/.test(cardText)) {
+      return true;
+    }
+
+    return false;
   }
 
-  // Past livestreams and stream recordings.
-  if (/\bstreamed\b/.test(cardText)) {
-    return true;
-  }
+  function getCardMetadata(card) {
+    const metadataRows = [
+      ...card.querySelectorAll(
+        ".ytContentMetadataViewModelMetadataRow"
+      )
+    ];
 
-  return false;
-}
+    // Find the row containing both view count and upload age.
+    const metadataRow = metadataRows.find(row => {
+      const labels = [
+        ...row.querySelectorAll("[aria-label]")
+      ].map(node => node.getAttribute("aria-label") || "");
 
-function getCardMetadata(card) {
-  const metadataRows = [
-    ...card.querySelectorAll(
-      ".ytContentMetadataViewModelMetadataRow"
-    )
-  ];
+      return labels.some(label => /views?/i.test(label)) &&
+        labels.some(label => /ago/i.test(label));
+    });
 
-  // Find the row containing both view count and upload age.
-  const metadataRow = metadataRows.find(row => {
+    if (!metadataRow) return null;
+
     const labels = [
-      ...row.querySelectorAll("[aria-label]")
+      ...metadataRow.querySelectorAll("[aria-label]")
     ].map(node => node.getAttribute("aria-label") || "");
 
-    return labels.some(label => /views?/i.test(label)) &&
-           labels.some(label => /ago/i.test(label));
-  });
+    const viewLabel = labels.find(label => /views?/i.test(label));
+    const ageLabel = labels.find(label => /ago/i.test(label));
 
-  if (!metadataRow) return null;
+    const views = parseCount(viewLabel);
+    const ageHours = parseAgeHours(ageLabel);
 
-  const labels = [
-    ...metadataRow.querySelectorAll("[aria-label]")
-  ].map(node => node.getAttribute("aria-label") || "");
+    if (views === null || ageHours === null || ageHours <= 0) {
+      return null;
+    }
 
-  const viewLabel = labels.find(label => /views?/i.test(label));
-  const ageLabel = labels.find(label => /ago/i.test(label));
-
-  const views = parseCount(viewLabel);
-  const ageHours = parseAgeHours(ageLabel);
-
-  if (views === null || ageHours === null || ageHours <= 0) {
-    return null;
+    return {
+      views,
+      ageHours,
+      viewsPerDay: views / (ageHours / 24)
+    };
   }
 
-  return {
-    views,
-    ageHours,
-    viewsPerDay: views / (ageHours / 24)
-  };
-}
- 
-function getCards() {
-  const sidebar = document.querySelector(CONFIG.sidebarSelector);
+  function getCards() {
+    const sidebar = document.querySelector(CONFIG.sidebarSelector);
 
-  if (!sidebar) return [];
+    if (!sidebar) return [];
 
-  return [
-    ...sidebar.querySelectorAll("yt-lockup-view-model")
-  ];
-}
+    return [
+      ...sidebar.querySelectorAll("yt-lockup-view-model")
+    ];
+  }
 
   function median(values) {
     if (!values.length) return null;
@@ -161,112 +167,106 @@ function getCards() {
       : (sorted[middle - 1] + sorted[middle]) / 2;
   }
 
-function evaluate() {
-  scheduled = false;
-  const cards = getCards();
+  function evaluate() {
+    scheduled = false;
+    const cards = getCards();
 
-  debugLog("Evaluation started", {
-    enabled,
-    cardsFound: cards.length
-  });
-
-  // If filtering is disabled, restore anything previously hidden.
-  if (!enabledfiltering) {
-    cards.forEach(card => card.classList.remove(HIDDEN_CLASS));
-    return;
-  }
-
-  // Clear previous decisions before recalculating.
-  cards.forEach(card => card.classList.remove(HIDDEN_CLASS));
-
-  // Identify and hide livestreams and past livestream VODs.
-  const nonStreamCards = cards.filter(card => {
-    if (isStream(card)) {
-      card.classList.add(HIDDEN_CLASS);
-
-      console.info(
-        "[Recommendation Cleaner] Hid stream recommendation"
-      );
-
-      return false;
-    }
-
-    return true;
-  });
-
-  // Extract metadata from non-stream recommendations only.
-  const records = nonStreamCards.map(card => ({
-    card,
-    data: getCardMetadata(card)
-  }));
-
-  // Use all parseable non-stream recommendations as the comparison
-  // population, including those outside the evaluation age range.
-  const comparisonPopulation = records.filter(
-    record => record.data !== null
-  );
-
-  debugLog("Metadata results", {
-    total: records.length,
-    parsed: comparisonPopulation.length,
-    streams: cards.length - records.length
-  });
-
-  // Only evaluate recommendations between the configured age limits.
-  const eligible = comparisonPopulation.filter(record => {
-    const age = record.data.ageHours;
-
-    return age >= CONFIG.minAgeHours &&
-           age <= CONFIG.maxAgeDays * 24;
-  });
-
-
-  debugLog("Eligible videos:", eligible.length);
-
-  eligible.forEach(record => {
-    const peers = comparisonPopulation
-      .filter(other => other !== record)
-      .map(other => other.data.viewsPerDay);
-
-    if (peers.length < 2) return;
-
-    const peerMedian = median(peers);
-    const rate = record.data.viewsPerDay;
-
-    const belowAbsoluteThreshold =
-      rate < CONFIG.maxViewsPerDay;
-
-    const belowRelativeThreshold =
-      rate < peerMedian * CONFIG.relativeMedianFraction;
-
-    debugLog("Performance check", {
-      title: record.card.querySelector("h3")?.textContent?.trim() ?? "Unknown title",
-      views: record.data.views,
-      ageHours: Math.round(record.data.ageHours),
-      viewsPerDay: Math.round(rate),
-      peerMedian: Math.round(peerMedian),
-      absoluteThreshold: CONFIG.maxViewsPerDay,
-      relativeThreshold: Math.round(peerMedian * CONFIG.relativeMedianFraction),
-      belowAbsoluteThreshold,
-      belowRelativeThreshold,
-      willHide: belowAbsoluteThreshold && belowRelativeThreshold
+    debugLog("Evaluation started", {
+      enabled,
+      cardsFound: cards.length
     });
 
-    if (belowAbsoluteThreshold && belowRelativeThreshold) {
-      record.card.classList.add(HIDDEN_CLASS);
+    // If filtering is disabled, restore anything previously hidden.
+    if (!enabledfiltering) {
+      cards.forEach(card => card.classList.remove(HIDDEN_CLASS));
+      return;
+    }
 
-      console.info(
-        "[Recommendation Cleaner] Hid low-performing recommendation",
-        {
+    // Clear previous decisions before recalculating.
+    cards.forEach(card => card.classList.remove(HIDDEN_CLASS));
+
+    // Identify and hide livestreams and past livestream VODs.
+    const nonStreamCards = cards.filter(card => {
+      if (isStream(card)) {
+        card.classList.add(HIDDEN_CLASS);
+
+        debugLog("Hid stream recommendation");
+        return false;
+      }
+
+      return true;
+    });
+
+    // Extract metadata from non-stream recommendations only.
+    const records = nonStreamCards.map(card => ({
+      card,
+      data: getCardMetadata(card)
+    }));
+
+    // Use all parseable non-stream recommendations as the comparison
+    // population, including those outside the evaluation age range.
+    const comparisonPopulation = records.filter(
+      record => record.data !== null
+    );
+
+    debugLog("Metadata results", {
+      total: records.length,
+      parsed: comparisonPopulation.length,
+      streams: cards.length - records.length
+    });
+
+    // Only evaluate recommendations between the configured age limits.
+    const eligible = comparisonPopulation.filter(record => {
+      const age = record.data.ageHours;
+
+      return age >= CONFIG.minAgeHours &&
+        age <= CONFIG.maxAgeDays * 24;
+    });
+
+
+    debugLog("Eligible videos:", eligible.length);
+
+    eligible.forEach(record => {
+      const peers = comparisonPopulation
+        .filter(other => other !== record)
+        .map(other => other.data.viewsPerDay);
+
+      if (peers.length < 2) return;
+
+      const peerMedian = median(peers);
+      const rate = record.data.viewsPerDay;
+
+      const belowAbsoluteThreshold =
+        rate < CONFIG.maxViewsPerDay;
+
+      const belowRelativeThreshold =
+        rate < peerMedian * CONFIG.relativeMedianFraction;
+
+      debugLog("Performance check", {
+        title: record.card.querySelector("h3")?.textContent?.trim() ?? "Unknown title",
+        views: record.data.views,
+        ageHours: Math.round(record.data.ageHours),
+        viewsPerDay: Math.round(rate),
+        peerMedian: Math.round(peerMedian),
+        absoluteThreshold: CONFIG.maxViewsPerDay,
+        relativeThreshold: Math.round(peerMedian * CONFIG.relativeMedianFraction),
+        belowAbsoluteThreshold,
+        belowRelativeThreshold,
+        willHide: belowAbsoluteThreshold && belowRelativeThreshold
+      });
+
+      if (belowAbsoluteThreshold && belowRelativeThreshold) {
+        record.card.classList.add(HIDDEN_CLASS);
+
+        debugLog("Hid low-performing recommendation", {
           views: record.data.views,
           ageHours: Math.round(record.data.ageHours),
           viewsPerDay: Math.round(rate),
           peerMedianViewsPerDay: Math.round(peerMedian)
-        }
-      );
-    }
-  });
-}
+        });
+      }
+    });
+  }
 
   function scheduleEvaluation() {
     if (scheduled) return;
@@ -287,29 +287,59 @@ function evaluate() {
     scheduleEvaluation();
   }
 
-  chrome.storage.local.get({ enabledfiltering: true }, result => {
-    enabled = result.enabledfiltering !== false;
+  // Load both settings before starting the observer.
+  chrome.storage.local.get({
+    enabledFiltering: true,
+    enabledDebug: false
+  }, result => {
+    enabledfiltering = result.enabledFiltering !== false;
+    enableddebug = result.enabledDebug === true;
+
     startObserver();
   });
 
+  // Listen for changes from the popup.
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && changes.enabledfiltering) {
-      enabled = changes.enabledfiltering.newValue !== false;
+    if (area !== "local") return;
+
+    if (changes.enabledFiltering) {
+      enabledfiltering =
+        changes.enabledFiltering.newValue !== false;
+
       scheduleEvaluation();
+    }
+
+    if (changes.enabledDebug) {
+      enableddebug =
+        changes.enabledDebug.newValue === true;
+
+      debugLog("Debug logging enabled");
     }
   });
 
-  chrome.storage.local.get({ enableddebug: true }, result => {
-    enabled = result.enableddebug !== false;
-    startObserver();
-  });
+  // chrome.storage.local.get({ enabledfiltering: true }, result => {
+  //   enabled = result.enabledfiltering !== false;
+  //   startObserver();
+  // });
 
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && changes.enableddebug) {
-      enabled = changes.enableddebug.newValue !== false;
-      scheduleEvaluation();
-    }
-  });
+  // chrome.storage.onChanged.addListener((changes, area) => {
+  //   if (area === "local" && changes.enabledfiltering) {
+  //     enabled = changes.enabledfiltering.newValue !== false;
+  //     scheduleEvaluation();
+  //   }
+  // });
+
+  // chrome.storage.local.get({ enableddebug: true }, result => {
+  //   enabled = result.enableddebug !== false;
+  //   startObserver();
+  // });
+
+  // chrome.storage.onChanged.addListener((changes, area) => {
+  //   if (area === "local" && changes.enableddebug) {
+  //     enabled = changes.enableddebug.newValue !== false;
+  //     scheduleEvaluation();
+  //   }
+  // });
 
   // YouTube is a single-page application; these events cover in-site navigation.
   document.addEventListener("yt-navigate-finish", scheduleEvaluation);
