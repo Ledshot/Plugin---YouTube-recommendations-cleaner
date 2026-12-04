@@ -172,7 +172,7 @@
     const cards = getCards();
 
     debugLog("Evaluation started", {
-      enabled,
+      enabled: enabledfiltering,
       cardsFound: cards.length
     });
 
@@ -316,30 +316,6 @@
       debugLog("Debug logging enabled");
     }
   });
-
-  // chrome.storage.local.get({ enabledfiltering: true }, result => {
-  //   enabled = result.enabledfiltering !== false;
-  //   startObserver();
-  // });
-
-  // chrome.storage.onChanged.addListener((changes, area) => {
-  //   if (area === "local" && changes.enabledfiltering) {
-  //     enabled = changes.enabledfiltering.newValue !== false;
-  //     scheduleEvaluation();
-  //   }
-  // });
-
-  // chrome.storage.local.get({ enableddebug: true }, result => {
-  //   enabled = result.enableddebug !== false;
-  //   startObserver();
-  // });
-
-  // chrome.storage.onChanged.addListener((changes, area) => {
-  //   if (area === "local" && changes.enableddebug) {
-  //     enabled = changes.enableddebug.newValue !== false;
-  //     scheduleEvaluation();
-  //   }
-  // });
 
   // YouTube is a single-page application; these events cover in-site navigation.
   document.addEventListener("yt-navigate-finish", scheduleEvaluation);
