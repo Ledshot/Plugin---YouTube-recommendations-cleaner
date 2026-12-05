@@ -25,9 +25,14 @@ const MIN_AGE_GAP_HOURS = 1;
 
 function positionToHours(position) {
   const value = Number(position);
-  if (value <= 100) return value * 24 / 100;
-  if (value <= 200) return 24 + (value - 100) * 144 / 100;
-  return 168 + (value - 200) * 552 / 100;
+  let hours;
+
+  if (value <= 100) hours = value * 24 / 100;
+  else if (value <= 200) hours = 24 + (value - 100) * 144 / 100;
+  else hours = 168 + (value - 200) * 552 / 100;
+
+  // The control selects whole hours only, even though its visual scale is nonlinear.
+  return Math.round(hours);
 }
 
 function hoursToPosition(hours) {
@@ -38,14 +43,14 @@ function hoursToPosition(hours) {
 }
 
 function formatAge(hours) {
-  if (hours < 1) return `${Math.round(hours * 60)} min`;
-  if (hours < 24) {
-    const rounded = Math.round(hours * 10) / 10;
-    return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)} ${rounded === 1 ? "hour" : "hours"}`;
-  }
-  const days = hours / 24;
-  const rounded = Math.round(days * 10) / 10;
-  return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)} ${rounded === 1 ? "day" : "days"}`;
+  const wholeHours = Math.round(hours);
+  const days = Math.floor(wholeHours / 24);
+  const remainingHours = wholeHours % 24;
+
+  if (days === 0) return `${wholeHours} ${wholeHours === 1 ? "hour" : "hours"}`;
+  if (remainingHours === 0) return `${days} ${days === 1 ? "day" : "days"}`;
+
+  return `${days}d ${remainingHours}h`;
 }
 
 function updateAgeLabel() {
@@ -81,8 +86,8 @@ function loadSettings(settings) {
   toggleDebug.checked = settings.enabledDebug === true;
   filterVods.checked = settings.filterVods !== false;
 
-  const minHours = Math.max(0, Math.min(719, Number(settings.minAgeHours)));
-  const maxHours = Math.max(minHours + MIN_AGE_GAP_HOURS, Math.min(720, Number(settings.maxAgeDays) * 24));
+  const minHours = Math.round(Math.max(0, Math.min(719, Number(settings.minAgeHours))));
+  const maxHours = Math.round(Math.max(minHours + MIN_AGE_GAP_HOURS, Math.min(720, Number(settings.maxAgeDays) * 24)));
   minAgeSlider.value = hoursToPosition(minHours);
   maxAgeSlider.value = hoursToPosition(maxHours);
 
