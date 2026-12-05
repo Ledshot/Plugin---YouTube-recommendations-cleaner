@@ -7,7 +7,7 @@
     minAgeHours: 1,
     maxAgeDays: 14,
     maxViewsPerDay: 1500,
-    relativeMedianFraction: 0.05,
+    relativeMedianFraction: 0.15,
     filterVods: true
   };
 
@@ -124,11 +124,6 @@
     const ageHours = parseAgeHours(ageText);
 
     if (views === null || ageHours === null || ageHours <= 0) {
-      debugLog("Metadata parse failed", {
-        title: card.querySelector("h3")?.textContent?.trim() ?? "Unknown title",
-        metadataRowsFound: metadataRows.length,
-        textSources: textSources.slice(0, 8).map(text => text.trim()).filter(Boolean)
-      });
       return null;
     }
 
@@ -192,33 +187,12 @@
 
     const maxAgeHours = CONFIG.maxAgeDays * 24;
 
-    // Explain every age-range decision while debug mode is enabled.
-    comparisonPopulation.forEach(({ card, data }) => {
-      const withinMinimum = data.ageHours >= CONFIG.minAgeHours;
-      const withinMaximum = data.ageHours <= maxAgeHours;
-
-      debugLog("Age range check", {
-        title: card.querySelector("h3")?.textContent?.trim() ?? "Unknown title",
-        views: data.views,
-        ageHoursExact: Number(data.ageHours.toFixed(3)),
-        minAgeHours: CONFIG.minAgeHours,
-        maxAgeHours,
-        withinMinimum,
-        withinMaximum,
-        eligible: withinMinimum && withinMaximum
-      });
-    });
-
     const eligible = comparisonPopulation.filter(({ data }) =>
       data.ageHours >= CONFIG.minAgeHours &&
       data.ageHours <= maxAgeHours
     );
 
-    debugLog("Eligible videos:", eligible.length, {
-      parsed: comparisonPopulation.length,
-      minAgeHours: CONFIG.minAgeHours,
-      maxAgeHours
-    });
+    debugLog("Eligible videos:", eligible.length);
 
     eligible.forEach(record => {
       const peers = comparisonPopulation
@@ -280,7 +254,7 @@
     minAgeHours: 1,
     maxAgeDays: 14,
     maxViewsPerDay: 1500,
-    relativeMedianFraction: 0.05,
+    relativeMedianFraction: 0.15,
     filterVods: true
   }, result => {
     enabledfiltering = result.enabledFiltering !== false;
@@ -309,7 +283,7 @@
         minAgeHours: 1,
         maxAgeDays: 14,
         maxViewsPerDay: 1500,
-        relativeMedianFraction: 0.05,
+        relativeMedianFraction: 0.15,
         filterVods: true
       }, applySettings);
     }
