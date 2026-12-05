@@ -1,57 +1,148 @@
 const toggleFiltering = document.getElementById("enabled-filtering");
 const statusFiltering = document.getElementById("status-filtering");
-
 const toggleDebug = document.getElementById("enabled-debug");
 const statusDebug = document.getElementById("status-debug");
 
-// Update the status text for filtering.
+const minAgeSlider = document.getElementById("age-min-position");
+const maxAgeSlider = document.getElementById("age-max-position");
+const ageRangeValue = document.getElementById("age-range-value");
+const maxViewsInput = document.getElementById("max-views-per-day");
+const relativeSlider = document.getElementById("relative-threshold");
+const relativeValue = document.getElementById("relative-value");
+const filterVods = document.getElementById("filter-vods");
+
+const DEFAULTS = {
+  enabledFiltering: true,
+  enabledDebug: false,
+  minAgeHours: 1,
+  maxAgeDays: 14,
+  maxViewsPerDay: 1500,
+  relativeMedianFraction: 0.05,
+  filterVods: true
+};
+
+const MIN_AGE_GAP_HOURS = 1;
+
+function positionToHours(position) {
+  const value = Number(position);
+  let hours;
+
+  if (value <= 100) hours = value * 24 / 100;
+  else if (value <= 200) hours = 24 + (value - 100) * 144 / 100;
+  else hours = 168 + (value - 200) * 552 / 100;
+
+  // The control selects whole hours only, even though its visual scale is nonlinear.
+  return Math.round(hours);
+}
+
+function hoursToPosition(hours) {
+  const value = Math.max(0, Math.min(720, Number(hours)));
+  if (value <= 24) return value * 100 / 24;
+  if (value <= 168) return 100 + (value - 24) * 100 / 144;
+  return 200 + (value - 168) * 100 / 552;
+}
+
+function formatAge(hours) {
+  const wholeHours = Math.round(hours);
+  const days = Math.floor(wholeHours / 24);
+  const remainingHours = wholeHours % 24;
+
+  if (days === 0) return `${wholeHours} ${wholeHours === 1 ? "hour" : "hours"}`;
+  if (remainingHours === 0) return `${days} ${days === 1 ? "day" : "days"}`;
+
+  return `${days}d ${remainingHours}h`;
+}
+
+function updateAgeLabel() {
+  ageRangeValue.textContent = `${formatAge(positionToHours(minAgeSlider.value))} – ${formatAge(positionToHours(maxAgeSlider.value))}`;
+}
+
 function updateStatusFiltering(value) {
   statusFiltering.textContent = value
     ? "On — filtering active"
     : "Off — recommendations unchanged";
-
   statusFiltering.style.color = value ? "#188038" : "#5f6368";
 }
 
-// Update the status text for debugging.
 function updateStatusDebug(value) {
   statusDebug.textContent = value
     ? "On — debugging active"
     : "Off — debugging inactive";
-
   statusDebug.style.color = value ? "#188038" : "#5f6368";
 }
 
-// Load both settings when the popup opens.
-chrome.storage.local.get({
-  enabledFiltering: true,
-  enabledDebug: false
-}, result => {
-  toggleFiltering.checked = result.enabledFiltering;
-  toggleDebug.checked = result.enabledDebug;
+function saveAgeRange() {
+  const minHours = positionToHours(minAgeSlider.value);
+  const maxHours = positionToHours(maxAgeSlider.value);
+  chrome.storage.local.set({
+    minAgeHours: minHours,
+    maxAgeDays: maxHours / 24
+  });
+  updateAgeLabel();
+}
 
+function loadSettings(settings) {
+  toggleFiltering.checked = settings.enabledFiltering !== false;
+  toggleDebug.checked = settings.enabledDebug === true;
+  filterVods.checked = settings.filterVods !== false;
+
+  const minHours = Math.round(Math.max(0, Math.min(719, Number(settings.minAgeHours))));
+  const maxHours = Math.round(Math.max(minHours + MIN_AGE_GAP_HOURS, Math.min(720, Number(settings.maxAgeDays) * 24)));
+  minAgeSlider.value = hoursToPosition(minHours);
+  maxAgeSlider.value = hoursToPosition(maxHours);
+
+  maxViewsInput.value = Math.max(0, Number(settings.maxViewsPerDay) || 0);
+  const relativePercent = Math.max(0, Math.min(50, Math.round(Number(settings.relativeMedianFraction) * 100)));
+  relativeSlider.value = relativePercent;
+  relativeValue.textContent = `${relativePercent}%`;
+
+  updateAgeLabel();
   updateStatusFiltering(toggleFiltering.checked);
+  updateStatusDebug(toggleDebug.checked);
+}
+
+chrome.storage.local.get(DEFAULTS, loadSettings);
+
+toggleFiltering.addEventListener("change", () => {
+  chrome.storage.local.set({ enabledFiltering: toggleFiltering.checked });
+  updateStatusFiltering(toggleFiltering.checked);
+});
+
+toggleDebug.addEventListener("change", () => {
+  chrome.storage.local.set({ enabledDebug: toggleDebug.checked });
   updateStatusDebug(toggleDebug.checked);
 });
 
-// Save filtering changes.
-toggleFiltering.addEventListener("change", () => {
-  const enabled = toggleFiltering.checked;
-
-  chrome.storage.local.set({
-    enabledFiltering: enabled
-  });
-
-  updateStatusFiltering(enabled);
+filterVods.addEventListener("change", () => {
+  chrome.storage.local.set({ filterVods: filterVods.checked });
 });
 
-// Save debug changes.
-toggleDebug.addEventListener("change", () => {
-  const enabled = toggleDebug.checked;
+minAgeSlider.addEventListener("input", () => {
+  const proposedHours = positionToHours(minAgeSlider.value);
+  const maxHours = positionToHours(maxAgeSlider.value);
+  if (proposedHours > maxHours - MIN_AGE_GAP_HOURS) {
+    minAgeSlider.value = hoursToPosition(Math.max(0, maxHours - MIN_AGE_GAP_HOURS));
+  }
+  saveAgeRange();
+});
 
-  chrome.storage.local.set({
-    enabledDebug: enabled
-  });
+maxAgeSlider.addEventListener("input", () => {
+  const proposedHours = positionToHours(maxAgeSlider.value);
+  const minHours = positionToHours(minAgeSlider.value);
+  if (proposedHours < minHours + MIN_AGE_GAP_HOURS) {
+    maxAgeSlider.value = hoursToPosition(Math.min(720, minHours + MIN_AGE_GAP_HOURS));
+  }
+  saveAgeRange();
+});
 
-  updateStatusDebug(enabled);
+maxViewsInput.addEventListener("change", () => {
+  const value = Math.max(0, Math.min(100000000, Number(maxViewsInput.value) || 0));
+  maxViewsInput.value = value;
+  chrome.storage.local.set({ maxViewsPerDay: value });
+});
+
+relativeSlider.addEventListener("input", () => {
+  const value = Number(relativeSlider.value);
+  relativeValue.textContent = `${value}%`;
+  chrome.storage.local.set({ relativeMedianFraction: value / 100 });
 });
