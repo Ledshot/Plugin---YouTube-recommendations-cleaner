@@ -1,14 +1,18 @@
 (() => {
   "use strict";
 
-  const CONFIG = {
-    sidebarSelector: "ytd-item-section-renderer.ytd-watch-next-secondary-results-renderer",
-    cardSelector: "yt-lockup-view-model",
+  const DEFAULT_RULES = {
     minAgeHours: 1,
     maxAgeDays: 14,
     maxViewsPerDay: 1500,
     relativeMedianFraction: 0.15,
     filterVods: true
+  };
+
+  const CONFIG = {
+    sidebarSelector: "ytd-item-section-renderer.ytd-watch-next-secondary-results-renderer",
+    cardSelector: "yt-lockup-view-model",
+    ...DEFAULT_RULES
   };
 
   const HIDDEN_CLASS = "yt-recommendation-cleaner-hidden";
@@ -22,18 +26,21 @@
   }
 
   function applySettings(settings) {
-    const minAgeHours = Number(settings.minAgeHours);
-    const maxAgeDays = Number(settings.maxAgeDays);
-    const maxViewsPerDay = Number(settings.maxViewsPerDay);
-    const relativeMedianFraction = Number(settings.relativeMedianFraction);
+    // Stored custom values are retained even while custom rules are disabled.
+    // Only the effective CONFIG switches back to the built-in defaults.
+    const rules = settings.useCustomRules ? settings : DEFAULT_RULES;
+    const minAgeHours = Number(rules.minAgeHours);
+    const maxAgeDays = Number(rules.maxAgeDays);
+    const maxViewsPerDay = Number(rules.maxViewsPerDay);
+    const relativeMedianFraction = Number(rules.relativeMedianFraction);
 
-    CONFIG.minAgeHours = Number.isFinite(minAgeHours) ? Math.max(0, minAgeHours) : 1;
-    CONFIG.maxAgeDays = Number.isFinite(maxAgeDays) ? Math.max(CONFIG.minAgeHours / 24, maxAgeDays) : 14;
-    CONFIG.maxViewsPerDay = Number.isFinite(maxViewsPerDay) ? Math.max(0, maxViewsPerDay) : 1500;
+    CONFIG.minAgeHours = Number.isFinite(minAgeHours) ? Math.max(0, minAgeHours) : DEFAULT_RULES.minAgeHours;
+    CONFIG.maxAgeDays = Number.isFinite(maxAgeDays) ? Math.max(CONFIG.minAgeHours / 24, maxAgeDays) : DEFAULT_RULES.maxAgeDays;
+    CONFIG.maxViewsPerDay = Number.isFinite(maxViewsPerDay) ? Math.max(0, maxViewsPerDay) : DEFAULT_RULES.maxViewsPerDay;
     CONFIG.relativeMedianFraction = Number.isFinite(relativeMedianFraction)
       ? Math.min(0.5, Math.max(0, relativeMedianFraction))
-      : 0.05;
-    CONFIG.filterVods = settings.filterVods !== false;
+      : DEFAULT_RULES.relativeMedianFraction;
+    CONFIG.filterVods = rules.filterVods !== false;
   }
 
   function parseCount(value) {
@@ -251,6 +258,7 @@
   chrome.storage.local.get({
     enabledFiltering: true,
     enabledDebug: false,
+    useCustomRules: false,
     minAgeHours: 1,
     maxAgeDays: 14,
     maxViewsPerDay: 1500,
@@ -275,7 +283,7 @@
     }
 
     const settingKeys = [
-      "minAgeHours", "maxAgeDays", "maxViewsPerDay",
+      "useCustomRules", "minAgeHours", "maxAgeDays", "maxViewsPerDay",
       "relativeMedianFraction", "filterVods"
     ];
     if (settingKeys.some(key => changes[key])) {
