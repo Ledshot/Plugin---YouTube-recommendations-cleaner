@@ -190,12 +190,35 @@
       excludedStreams: cards.length - comparisonCards.length
     });
 
+    const maxAgeHours = CONFIG.maxAgeDays * 24;
+
+    // Explain every age-range decision while debug mode is enabled.
+    comparisonPopulation.forEach(({ card, data }) => {
+      const withinMinimum = data.ageHours >= CONFIG.minAgeHours;
+      const withinMaximum = data.ageHours <= maxAgeHours;
+
+      debugLog("Age range check", {
+        title: card.querySelector("h3")?.textContent?.trim() ?? "Unknown title",
+        views: data.views,
+        ageHoursExact: Number(data.ageHours.toFixed(3)),
+        minAgeHours: CONFIG.minAgeHours,
+        maxAgeHours,
+        withinMinimum,
+        withinMaximum,
+        eligible: withinMinimum && withinMaximum
+      });
+    });
+
     const eligible = comparisonPopulation.filter(({ data }) =>
       data.ageHours >= CONFIG.minAgeHours &&
-      data.ageHours <= CONFIG.maxAgeDays * 24
+      data.ageHours <= maxAgeHours
     );
 
-    debugLog("Eligible videos:", eligible.length);
+    debugLog("Eligible videos:", eligible.length, {
+      parsed: comparisonPopulation.length,
+      minAgeHours: CONFIG.minAgeHours,
+      maxAgeHours
+    });
 
     eligible.forEach(record => {
       const peers = comparisonPopulation
