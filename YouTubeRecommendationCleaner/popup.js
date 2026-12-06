@@ -17,7 +17,7 @@ const DEFAULTS = {
   minAgeHours: 1,
   maxAgeDays: 14,
   maxViewsPerDay: 1500,
-  relativeMedianFraction: 0.05,
+  relativeMedianFraction: 0.15,
   filterVods: true
 };
 

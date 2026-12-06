@@ -7,7 +7,7 @@
     minAgeHours: 1,
     maxAgeDays: 14,
     maxViewsPerDay: 1500,
-    relativeMedianFraction: 0.05,
+    relativeMedianFraction: 0.15,
     filterVods: true
   };
 
@@ -38,8 +38,9 @@
 
   function parseCount(value) {
     if (!value) return null;
-    const normalised = value.toLowerCase().replace(/,/g, "").trim();
-    const match = normalised.match(/([\\d.]+)\\s*(thousand|million|billion|k|m|b)?/i);
+
+    const normalised = String(value).toLowerCase().replace(/,/g, "").trim();
+    const match = normalised.match(/([\d.]+)\s*(thousand|million|billion|k|m|b)?\s*views?/i);
     if (!match) return null;
 
     const number = parseFloat(match[1]);
@@ -54,17 +55,21 @@
 
   function parseAgeHours(text) {
     if (!text) return null;
-    const match = text.trim().toLowerCase().match(/(\\d+(?:[.,]\\d+)?)\\s*(minute|hour|day|week|month|year)s?\\s*ago/);
+
+    const match = String(text).trim().toLowerCase().match(
+      /(\d+(?:[.,]\d+)?)\s*(minutes?|hours?|days?|weeks?|months?|years?)\s+ago/i
+    );
     if (!match) return null;
 
     const amount = Number(match[1].replace(",", "."));
     if (!Number.isFinite(amount)) return null;
 
+    const unit = match[2].replace(/s$/, "");
     const multipliers = {
       minute: 1 / 60, hour: 1, day: 24,
       week: 24 * 7, month: 24 * 30, year: 24 * 365
     };
-    return amount * multipliers[match[2]];
+    return amount * multipliers[unit];
   }
 
   function getBadgeText(card) {
@@ -78,37 +83,52 @@
 
   // Current livestreams are always excluded, independently of the VOD setting.
   function isLiveStream(card) {
-    return /\\blive\\b/.test(getBadgeText(card));
+    return /\blive\b/.test(getBadgeText(card));
   }
 
   // Past livestream recordings can be included or excluded by the popup setting.
   function isVod(card) {
     const text = ((card.innerText || "") + " " + getBadgeText(card)).toLowerCase();
-    return /\\bstreamed\\b/.test(text);
+    return /\bstreamed\b/.test(text);
   }
 
   function getCardMetadata(card) {
-    const metadataRows = [...card.querySelectorAll(".ytContentMetadataViewModelMetadataRow")];
-    const metadataRow = metadataRows.find(row => {
-      const labels = [...row.querySelectorAll("[aria-label]")]
-        .map(node => node.getAttribute("aria-label") || "");
-      return labels.some(label => /views?/i.test(label)) &&
-        labels.some(label => /ago/i.test(label));
-    });
+    const metadataRows = [
+      ...card.querySelectorAll(".ytContentMetadataViewModelMetadataRow, #metadata-line")
+    ];
 
-    if (!metadataRow) return null;
+    // YouTube has used both aria-label metadata and visible text in different
+    // lockup layouts. Read both so a markup change does not silently break parsing.
+    const textSources = [];
+    for (const row of metadataRows) {
+      if (row.innerText) textSources.push(row.innerText);
+      for (const node of row.querySelectorAll("[aria-label]")) {
+        const label = node.getAttribute("aria-label");
+        if (label) textSources.push(label);
+      }
+    }
 
-    const labels = [...metadataRow.querySelectorAll("[aria-label]")]
-      .map(node => node.getAttribute("aria-label") || "");
-    const viewLabel = labels.find(label => /views?/i.test(label));
-    const ageLabel = labels.find(label => /ago/i.test(label));
-    const views = parseCount(viewLabel);
-    const ageHours = parseAgeHours(ageLabel);
+    for (const node of card.querySelectorAll("#metadata-line span, #metadata-line yt-formatted-string")) {
+      if (node.innerText) textSources.push(node.innerText);
+      const label = node.getAttribute("aria-label");
+      if (label) textSources.push(label);
+    }
 
-    if (views === null || ageHours === null || ageHours <= 0) return null;
+    // Last-resort fallback: inspect individual visible text lines on the card.
+    if (card.innerText) textSources.push(...card.innerText.split(/\n/));
+
+    const viewText = textSources.find(text => /views?/i.test(text) && parseCount(text) !== null);
+    const ageText = textSources.find(text => /\bago\b/i.test(text) && parseAgeHours(text) !== null);
+
+    const views = parseCount(viewText);
+    const ageHours = parseAgeHours(ageText);
+
+    if (views === null || ageHours === null || ageHours <= 0) {
+      return null;
+    }
+
     return { views, ageHours, viewsPerDay: views / (ageHours / 24) };
   }
-
   function getCards() {
     const sidebar = document.querySelector(CONFIG.sidebarSelector);
     return sidebar ? [...sidebar.querySelectorAll(CONFIG.cardSelector)] : [];
@@ -165,9 +185,11 @@
       excludedStreams: cards.length - comparisonCards.length
     });
 
+    const maxAgeHours = CONFIG.maxAgeDays * 24;
+
     const eligible = comparisonPopulation.filter(({ data }) =>
       data.ageHours >= CONFIG.minAgeHours &&
-      data.ageHours <= CONFIG.maxAgeDays * 24
+      data.ageHours <= maxAgeHours
     );
 
     debugLog("Eligible videos:", eligible.length);
@@ -232,7 +254,7 @@
     minAgeHours: 1,
     maxAgeDays: 14,
     maxViewsPerDay: 1500,
-    relativeMedianFraction: 0.05,
+    relativeMedianFraction: 0.15,
     filterVods: true
   }, result => {
     enabledfiltering = result.enabledFiltering !== false;
@@ -261,7 +283,7 @@
         minAgeHours: 1,
         maxAgeDays: 14,
         maxViewsPerDay: 1500,
-        relativeMedianFraction: 0.05,
+        relativeMedianFraction: 0.15,
         filterVods: true
       }, applySettings);
     }
