@@ -47,7 +47,7 @@ jobs:
 
           const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
           const current = manifest.version;
-          const match = /^(\\d+)\\.(\\d{1,6})\\.(\\d+)$/.exec(current);
+          const match = /^(\d+)\.(\d{1,6})\.(\d+)$/.exec(current);
 
           if (!match) {
             throw new Error(`Manifest version "${current}" is not in a supported numeric format.`);
@@ -83,11 +83,11 @@ jobs:
           }
 
           manifest.version = nextVersion;
-          fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\\n');
+          fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 
           for (const path of [popupPath, readmePath]) {
             let text = fs.readFileSync(path, 'utf8');
-            const updated = text.replace(/Version\\s+\\d+\\.\\d+\\.\\d+/, `Version ${nextVersion}`);
+            const updated = text.replace(/Version\s+\d+\.\d+\.\d+/, `Version ${nextVersion}`);
             if (updated === text) {
               throw new Error(`Could not find a version string to update in ${path}`);
             }
@@ -95,7 +95,7 @@ jobs:
           }
 
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-            `### Release version updated\\n\\n${current} → **${nextVersion}** (Europe/London date: ${dateCode})\\n`);
+            `### Release version updated\n\n${current} → **${nextVersion}** (Europe/London date: ${dateCode})\n`);
           console.log(`Updated version: ${current} -> ${nextVersion}`);
           NODE
 
