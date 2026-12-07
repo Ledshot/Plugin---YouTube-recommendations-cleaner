@@ -28,6 +28,18 @@
     </section>
 
     <section class="settings" aria-label="Filtering settings">
+      <div class="toggle-row custom-rules-toggle">
+        <div>
+          <strong>Use custom rules</strong>
+          <span id="custom-rules-status">Using default rules</span>
+        </div>
+        <label class="switch" aria-label="Use custom filtering rules">
+          <input id="use-custom-rules" type="checkbox">
+          <span class="switch-track"></span>
+        </label>
+      </div>
+
+      <fieldset id="custom-rule-controls" disabled>
       <div class="setting age-setting">
         <div class="setting-heading">
           <label>Video age range</label>
@@ -54,7 +66,7 @@
       <div class="setting">
         <div class="setting-heading">
           <label for="relative-threshold">Relative performance</label>
-          <strong id="relative-value">5%</strong>
+          <strong id="relative-value">15%</strong>
         </div>
         <input id="relative-threshold" class="single-range" type="range" min="0" max="50" step="1" value="15">
         <div class="range-labels"><span>0%</span><span>50%</span></div>
@@ -62,7 +74,7 @@
 
       <div class="toggle-row compact">
         <div>
-          <strong>Hide past livestreams (VODs)</strong>
+          <strong>Hide livestream recordings (VODs)</strong>
           <span>Current live streams are always hidden</span>
         </div>
         <label class="switch" aria-label="Hide past livestream VODs">
@@ -70,6 +82,7 @@
           <span class="switch-track"></span>
         </label>
       </div>
+      </fieldset>
     </section>
 
     <section class="toggle-row debug-row">
