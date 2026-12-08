@@ -76,18 +76,14 @@ header p { margin: 2px 0 0; color: #5f6368; font-size: 11px; }
 }
 footer { margin-top: 12px; color: #80868b; font-size: 9px; text-align: right; }
 
-/* Custom rule controls remain visible but are inactive while defaults are selected. */
+/* Keep the custom-rules switch visible above the optional controls. */
 .custom-rules-toggle { border-top: 0; }
 #custom-rule-controls {
-  display: block;
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
-#custom-rule-controls:disabled {
-  opacity: 0.48;
-}
-#custom-rule-controls:disabled input {
-  cursor: not-allowed;
+#custom-rule-controls[hidden] {
+  display: none !important;
 }
