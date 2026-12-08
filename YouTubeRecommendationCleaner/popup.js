@@ -1,7 +1,9 @@
 const toggleFiltering = document.getElementById("enabled-filtering");
 const statusFiltering = document.getElementById("status-filtering");
-const toggleDebug = document.getElementById("enabled-debug");
-const statusDebug = document.getElementById("status-debug");
+const debugToggles = [...document.querySelectorAll(".enabled-debug")];
+const debugStatuses = [...document.querySelectorAll(".status-debug")];
+const tabButtons = [...document.querySelectorAll(".tab-button")];
+const tabPanels = [...document.querySelectorAll(".tab-panel")];
 
 const minAgeSlider = document.getElementById("age-min-position");
 const maxAgeSlider = document.getElementById("age-max-position");
@@ -69,11 +71,25 @@ function updateStatusFiltering(value) {
 }
 
 function updateStatusDebug(value) {
-  statusDebug.textContent = value
-    ? "On — debugging active"
-    : "Off — debugging inactive";
-  statusDebug.style.color = value ? "#188038" : "#5f6368";
+  debugToggles.forEach(toggle => { toggle.checked = value; });
+  debugStatuses.forEach(status => {
+    status.textContent = value ? "On — developer tools enabled" : "Off — developer tools disabled";
+    status.style.color = value ? "#188038" : "#5f6368";
+  });
 }
+
+function selectTab(tabName) {
+  tabButtons.forEach(button => {
+    const selected = button.dataset.tab === tabName;
+    button.classList.toggle("active", selected);
+    button.setAttribute("aria-selected", String(selected));
+    button.tabIndex = selected ? 0 : -1;
+  });
+  tabPanels.forEach(panel => { panel.hidden = panel.id !== `panel-${tabName}`; });
+  chrome.storage.local.set({ selectedPopupTab: tabName });
+}
+
+tabButtons.forEach(button => button.addEventListener("click", () => selectTab(button.dataset.tab)));
 
 function updateCustomRulesState(value) {
   customRuleControls.disabled = !value;
@@ -95,7 +111,8 @@ function saveAgeRange() {
 
 function loadSettings(settings) {
   toggleFiltering.checked = settings.enabledFiltering !== false;
-  toggleDebug.checked = settings.enabledDebug === true;
+  updateStatusDebug(settings.enabledDebug === true);
+  selectTab(["homepage", "subscriptions", "watch-next"].includes(settings.selectedPopupTab) ? settings.selectedPopupTab : "watch-next");
   useCustomRules.checked = settings.useCustomRules === true;
   updateCustomRulesState(useCustomRules.checked);
   filterVods.checked = settings.filterVods !== false;
@@ -112,7 +129,6 @@ function loadSettings(settings) {
 
   updateAgeLabel();
   updateStatusFiltering(toggleFiltering.checked);
-  updateStatusDebug(toggleDebug.checked);
 }
 
 chrome.storage.local.get(DEFAULTS, loadSettings);
@@ -122,10 +138,10 @@ toggleFiltering.addEventListener("change", () => {
   updateStatusFiltering(toggleFiltering.checked);
 });
 
-toggleDebug.addEventListener("change", () => {
-  chrome.storage.local.set({ enabledDebug: toggleDebug.checked });
-  updateStatusDebug(toggleDebug.checked);
-});
+debugToggles.forEach(toggle => toggle.addEventListener("change", () => {
+  chrome.storage.local.set({ enabledDebug: toggle.checked });
+  updateStatusDebug(toggle.checked);
+}));
 
 useCustomRules.addEventListener("change", () => {
   chrome.storage.local.set({ useCustomRules: useCustomRules.checked });
