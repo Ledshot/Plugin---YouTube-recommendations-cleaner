@@ -1,0 +1,112 @@
+name: Set release version after merge
+
+on:
+  pull_request:
+    types: [closed]
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-version-main
+  cancel-in-progress: false
+
+jobs:
+  version:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Calculate and apply release version
+        env:
+          PR_LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+
+          const labels = JSON.parse(process.env.PR_LABELS || '[]');
+          const releaseTypes = ['version:major', 'version:minor', 'version:patch']
+            .filter(label => labels.includes(label));
+
+          if (releaseTypes.length !== 1) {
+            throw new Error(
+              `Merged PR must have exactly one version label: version:major, version:minor, or version:patch. Found: ${releaseTypes.join(', ') || 'none'}`
+            );
+          }
+
+          const manifestPath = 'YouTubeRecommendationCleaner/manifest.json';
+          const popupPath = 'YouTubeRecommendationCleaner/popup.html';
+          const readmePath = 'YouTubeRecommendationCleaner/README.md';
+
+          const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+          const current = manifest.version;
+          const match = /^(\d+)\.(\d{1,6})\.(\d+)$/.exec(current);
+
+          if (!match) {
+            throw new Error(`Manifest version "${current}" is not in a supported numeric format.`);
+          }
+
+          const major = Number(match[1]);
+          const currentMinor = match[2];
+          const currentPatch = Number(match[3]);
+
+          const dateParts = new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Europe/London',
+            year: '2-digit',
+            month: '2-digit',
+            day: '2-digit'
+          }).formatToParts(new Date());
+
+          const part = type => dateParts.find(item => item.type === type).value;
+          const dateCode = `${part('year')}${part('month')}${part('day')}`;
+
+          let nextVersion;
+          switch (releaseTypes[0]) {
+            case 'version:major':
+              nextVersion = `${major + 1}.0.0`;
+              break;
+            case 'version:minor':
+              nextVersion = `${major}.${dateCode}.0`;
+              break;
+            case 'version:patch': {
+              const nextPatch = currentMinor === dateCode ? currentPatch + 1 : 1;
+              nextVersion = `${major}.${dateCode}.${nextPatch}`;
+              break;
+            }
+          }
+
+          manifest.version = nextVersion;
+          fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+
+          for (const path of [popupPath, readmePath]) {
+            let text = fs.readFileSync(path, 'utf8');
+            const updated = text.replace(/Version\s+\d+\.\d+\.\d+/, `Version ${nextVersion}`);
+            if (updated === text) {
+              throw new Error(`Could not find a version string to update in ${path}`);
+            }
+            fs.writeFileSync(path, updated);
+          }
+
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+            `### Release version updated\n\n${current} → **${nextVersion}** (Europe/London date: ${dateCode})\n`);
+          console.log(`Updated version: ${current} -> ${nextVersion}`);
+          NODE
+
+      - name: Commit version updates to main
+        run: |
+          if git diff --quiet; then
+            echo "No version changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add YouTubeRecommendationCleaner/manifest.json YouTubeRecommendationCleaner/popup.html YouTubeRecommendationCleaner/README.md
+          git commit -m "chore: set release version"
+          git push origin HEAD:main

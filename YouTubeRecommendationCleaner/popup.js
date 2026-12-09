@@ -10,10 +10,14 @@ const maxViewsInput = document.getElementById("max-views-per-day");
 const relativeSlider = document.getElementById("relative-threshold");
 const relativeValue = document.getElementById("relative-value");
 const filterVods = document.getElementById("filter-vods");
+const useCustomRules = document.getElementById("use-custom-rules");
+const customRuleControls = document.getElementById("custom-rule-controls");
+const customRulesStatus = document.getElementById("custom-rules-status");
 
 const DEFAULTS = {
   enabledFiltering: true,
   enabledDebug: false,
+  useCustomRules: false,
   minAgeHours: 1,
   maxAgeDays: 14,
   maxViewsPerDay: 1500,
@@ -71,6 +75,16 @@ function updateStatusDebug(value) {
   statusDebug.style.color = value ? "#188038" : "#5f6368";
 }
 
+function updateCustomRulesState(value) {
+  // Keep the switch visible, but remove the custom controls entirely when defaults are active.
+  customRuleControls.hidden = !value;
+  customRuleControls.disabled = !value;
+  customRulesStatus.textContent = value
+    ? "Using your saved custom rules"
+    : "Using defaults: 1h–14d, 1,500 views/day, 15%, hide VODs";
+  customRulesStatus.style.color = value ? "#188038" : "#5f6368";
+}
+
 function saveAgeRange() {
   const minHours = positionToHours(minAgeSlider.value);
   const maxHours = positionToHours(maxAgeSlider.value);
@@ -84,6 +98,8 @@ function saveAgeRange() {
 function loadSettings(settings) {
   toggleFiltering.checked = settings.enabledFiltering !== false;
   toggleDebug.checked = settings.enabledDebug === true;
+  useCustomRules.checked = settings.useCustomRules === true;
+  updateCustomRulesState(useCustomRules.checked);
   filterVods.checked = settings.filterVods !== false;
 
   const minHours = Math.round(Math.max(0, Math.min(719, Number(settings.minAgeHours))));
@@ -111,6 +127,11 @@ toggleFiltering.addEventListener("change", () => {
 toggleDebug.addEventListener("change", () => {
   chrome.storage.local.set({ enabledDebug: toggleDebug.checked });
   updateStatusDebug(toggleDebug.checked);
+});
+
+useCustomRules.addEventListener("change", () => {
+  chrome.storage.local.set({ useCustomRules: useCustomRules.checked });
+  updateCustomRulesState(useCustomRules.checked);
 });
 
 filterVods.addEventListener("change", () => {
