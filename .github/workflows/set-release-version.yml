@@ -70,7 +70,7 @@ jobs:
           let nextVersion;
           switch (releaseType) {
             case 'major':
-              nextVersion = `${major + 1}.0.0`;
+              nextVersion = `${major + 1}.${dateCode}.0`;
               break;
             case 'minor':
               nextVersion = `${major}.${dateCode}.0`;
