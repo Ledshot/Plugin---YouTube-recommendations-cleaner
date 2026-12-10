@@ -16,6 +16,25 @@
       </div>
     </header>
 
+    <nav class="tabs" role="tablist" aria-label="YouTube sections">
+      <button class="tab-button" id="tab-homepage" type="button" role="tab" aria-selected="false" aria-controls="panel-homepage" data-tab="homepage">Homepage</button>
+      <button class="tab-button" id="tab-subscriptions" type="button" role="tab" aria-selected="false" aria-controls="panel-subscriptions" data-tab="subscriptions">Subscriptions</button>
+      <button class="tab-button active" id="tab-watch-next" type="button" role="tab" aria-selected="true" aria-controls="panel-watch-next" data-tab="watch-next">Watch next</button>
+    </nav>
+
+    <section class="tab-panel placeholder-panel" id="panel-homepage" role="tabpanel" aria-labelledby="tab-homepage" hidden>
+      <h2>Homepage</h2>
+      <p>Homepage filtering controls will be added here in a future update.</p>
+      <section class="toggle-row debug-row"><div><strong>Developer mode</strong><span class="status-debug">Loading…</span></div><label class="switch" aria-label="Enable developer mode"><input class="enabled-debug" type="checkbox"><span class="switch-track"></span></label></section>
+    </section>
+
+    <section class="tab-panel placeholder-panel" id="panel-subscriptions" role="tabpanel" aria-labelledby="tab-subscriptions" hidden>
+      <h2>Subscriptions</h2>
+      <p>Subscription filtering controls will be added here in a future update.</p>
+      <section class="toggle-row debug-row"><div><strong>Developer mode</strong><span class="status-debug">Loading…</span></div><label class="switch" aria-label="Enable developer mode"><input class="enabled-debug" type="checkbox"><span class="switch-track"></span></label></section>
+    </section>
+
+    <section class="tab-panel" id="panel-watch-next" role="tabpanel" aria-labelledby="tab-watch-next">
     <section class="toggle-row">
       <div>
         <strong>Filtering</strong>
@@ -87,16 +106,17 @@
 
     <section class="toggle-row debug-row">
       <div>
-        <strong>Debug mode</strong>
-        <span id="status-debug">Loading…</span>
+        <strong>Developer mode</strong>
+        <span class="status-debug">Loading…</span>
       </div>
-      <label class="switch" aria-label="Enable debug mode">
-        <input id="enabled-debug" type="checkbox">
+      <label class="switch" aria-label="Enable developer mode">
+        <input class="enabled-debug" type="checkbox">
         <span class="switch-track"></span>
       </label>
     </section>
 
     <p class="note">A video is hidden only when it meets both performance thresholds. Changes apply automatically on YouTube.</p>
+    </section>
     <footer>Version 0.1.261205.2 · Local filtering only</footer>
   </main>
   <script src="popup.js"></script>

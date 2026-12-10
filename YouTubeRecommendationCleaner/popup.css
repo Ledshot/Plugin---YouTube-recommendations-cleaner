@@ -87,3 +87,14 @@ footer { margin-top: 12px; color: #80868b; font-size: 9px; text-align: right; }
 #custom-rule-controls[hidden] {
   display: none !important;
 }
+
+
+/* YouTube page tabs */
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0 0 12px; padding: 4px; border-radius: 9px; background: #f1f3f4; }
+.tab-button { min-width: 0; padding: 8px 3px; border: 0; border-radius: 6px; color: #5f6368; background: transparent; font: 600 11px Arial, sans-serif; cursor: pointer; }
+.tab-button.active { color: #202124; background: #fff; box-shadow: 0 1px 3px #0000001a; }
+.tab-button:focus-visible { outline: 2px solid #1a73e8; outline-offset: 1px; }
+.tab-panel[hidden] { display: none; }
+.placeholder-panel { min-height: 190px; padding: 12px 2px; }
+.placeholder-panel h2 { margin: 4px 0 7px; font-size: 14px; }
+.placeholder-panel > p { min-height: 70px; margin: 0; color: #5f6368; font-size: 11px; }
