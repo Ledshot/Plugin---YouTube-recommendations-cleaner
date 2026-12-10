@@ -32,12 +32,12 @@ jobs:
           const fs = require('fs');
 
           const labels = JSON.parse(process.env.PR_LABELS || '[]');
-          const releaseTypes = ['version:major', 'version:minor', 'version:patch']
-            .filter(label => labels.includes(label));
+          const releaseType = ['major', 'minor', 'patch']
+            .find(type => labels.includes(`version:${type}`));
 
-          if (releaseTypes.length !== 1) {
+          if (!releaseType) {
             throw new Error(
-              `Merged PR must have exactly one version label: version:major, version:minor, or version:patch. Found: ${releaseTypes.join(', ') || 'none'}`
+              'Merged PR must have at least one version label: version:major, version:minor, or version:patch.'
             );
           }
 
@@ -47,7 +47,7 @@ jobs:
 
           const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
           const current = manifest.version;
-          const match = /^(\d+)\.(\d{1,6})\.(\d+)$/.exec(current);
+          const match = /^(\\d+)\\.(\\d{1,6})\\.(\\d+)$/.exec(current);
 
           if (!match) {
             throw new Error(`Manifest version "${current}" is not in a supported numeric format.`);
@@ -68,14 +68,14 @@ jobs:
           const dateCode = `${part('year')}${part('month')}${part('day')}`;
 
           let nextVersion;
-          switch (releaseTypes[0]) {
-            case 'version:major':
+          switch (releaseType) {
+            case 'major':
               nextVersion = `${major + 1}.0.0`;
               break;
-            case 'version:minor':
+            case 'minor':
               nextVersion = `${major}.${dateCode}.0`;
               break;
-            case 'version:patch': {
+            case 'patch': {
               const nextPatch = currentMinor === dateCode ? currentPatch + 1 : 1;
               nextVersion = `${major}.${dateCode}.${nextPatch}`;
               break;
@@ -83,11 +83,11 @@ jobs:
           }
 
           manifest.version = nextVersion;
-          fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+          fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\\n');
 
           for (const path of [popupPath, readmePath]) {
             let text = fs.readFileSync(path, 'utf8');
-            const updated = text.replace(/Version\s+\d+\.\d+\.\d+/, `Version ${nextVersion}`);
+            const updated = text.replace(/Version\\s+\\d+\\.\\d+\\.\\d+/, `Version ${nextVersion}`);
             if (updated === text) {
               throw new Error(`Could not find a version string to update in ${path}`);
             }
@@ -95,7 +95,7 @@ jobs:
           }
 
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-            `### Release version updated\n\n${current} → **${nextVersion}** (Europe/London date: ${dateCode})\n`);
+            `### Release version updated\\n\\n${current} → **${nextVersion}** (Europe/London date: ${dateCode})\\n`);
           console.log(`Updated version: ${current} -> ${nextVersion}`);
           NODE
 
