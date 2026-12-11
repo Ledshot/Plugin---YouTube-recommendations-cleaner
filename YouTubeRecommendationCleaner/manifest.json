@@ -1,19 +1,29 @@
 {
   "manifest_version": 3,
   "name": "YouTube Recommendation Cleaner",
-  "version": "0.1.261205.2",
+  "version": "1.261211.0",
   "description": "Hides unusually low-performing recent videos from the YouTube watch-page sidebar.",
-  "permissions": ["storage"],
-  "host_permissions": ["https://www.youtube.com/*"],
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://www.youtube.com/*"
+  ],
   "action": {
     "default_title": "Recommendation Cleaner",
     "default_popup": "popup.html"
   },
   "content_scripts": [
     {
-      "matches": ["https://www.youtube.com/*"],
-      "js": ["content.js"],
-      "css": ["styles.css"],
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "styles.css"
+      ],
       "run_at": "document_idle"
     }
   ]

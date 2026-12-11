@@ -92,6 +92,8 @@ function selectTab(tabName) {
 tabButtons.forEach(button => button.addEventListener("click", () => selectTab(button.dataset.tab)));
 
 function updateCustomRulesState(value) {
+  // Keep the switch visible, but remove the custom controls entirely when defaults are active.
+  customRuleControls.hidden = !value;
   customRuleControls.disabled = !value;
   customRulesStatus.textContent = value
     ? "Using your saved custom rules"

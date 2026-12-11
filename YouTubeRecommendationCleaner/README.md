@@ -1,6 +1,6 @@
 # YouTube Recommendation Cleaner
 
-Version 0.1.261205.2 — an early test build for Chrome (Manifest V3).
+Version 1.261211.0 — an early test build for Chrome (Manifest V3).
 
 ## What it does
 
