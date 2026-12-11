@@ -72,9 +72,11 @@ jobs:
             case 'major':
               nextVersion = `${major + 1}.${dateCode}.0`;
               break;
-            case 'minor':
-              nextVersion = `${major}.${dateCode}.0`;
+            case 'minor': {
+              const nextPatch = currentMinor === dateCode ? currentPatch + 1 : 0;
+              nextVersion = `${major}.${dateCode}.${nextPatch}`;
               break;
+            }
             case 'patch': {
               const nextPatch = currentMinor === dateCode ? currentPatch + 1 : 1;
               nextVersion = `${major}.${dateCode}.${nextPatch}`;
