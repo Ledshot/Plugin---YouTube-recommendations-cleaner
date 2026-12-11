@@ -74,7 +74,40 @@ header p { margin: 2px 0 0; color: #5f6368; font-size: 11px; }
   margin: 13px 0 0; padding: 9px; border-radius: 7px;
   color: #5f6368; background: #f1f3f4; font-size: 10px;
 }
-footer { margin-top: 12px; color: #80868b; font-size: 9px; text-align: right; }
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #e8eaed;
+  color: #80868b;
+  font-size: 10px;
+}
+.footer-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: #80868b;
+  white-space: nowrap;
+}
+.footer-brand span { font-size: 11px; }
+.footer-logo {
+  display: block;
+  width: 25px;
+  height: 25px;
+  object-fit: contain;
+  opacity: .9;
+}
+.footer-version {
+  margin-left: auto;
+  color: #80868b;
+  font-size: 9px;
+  text-align: right;
+  white-space: nowrap;
+}
 
 /* Keep the custom-rules switch visible above the optional controls. */
 .custom-rules-toggle { border-top: 0; }
@@ -84,10 +117,12 @@ footer { margin-top: 12px; color: #80868b; font-size: 9px; text-align: right; }
   padding: 0;
   border: 0;
 }
+
+#custom-rule-controls:disabled { opacity: 0.48; }
+#custom-rule-controls:disabled input { cursor: not-allowed; }
 #custom-rule-controls[hidden] {
   display: none !important;
 }
-
 
 /* YouTube page tabs */
 .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0 0 12px; padding: 4px; border-radius: 9px; background: #f1f3f4; }
