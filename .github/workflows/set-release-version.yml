@@ -32,12 +32,12 @@ jobs:
           const fs = require('fs');
 
           const labels = JSON.parse(process.env.PR_LABELS || '[]');
-          const releaseTypes = ['version:major', 'version:minor', 'version:patch']
-            .filter(label => labels.includes(label));
+          const releaseType = ['major', 'minor', 'patch']
+            .find(type => labels.includes(`version:${type}`));
 
-          if (releaseTypes.length !== 1) {
+          if (!releaseType) {
             throw new Error(
-              `Merged PR must have exactly one version label: version:major, version:minor, or version:patch. Found: ${releaseTypes.join(', ') || 'none'}`
+              'Merged PR must have at least one version label: version:major, version:minor, or version:patch.'
             );
           }
 
@@ -68,14 +68,14 @@ jobs:
           const dateCode = `${part('year')}${part('month')}${part('day')}`;
 
           let nextVersion;
-          switch (releaseTypes[0]) {
-            case 'version:major':
-              nextVersion = `${major + 1}.0.0`;
+          switch (releaseType) {
+            case 'major':
+              nextVersion = `${major + 1}.${dateCode}.0`;
               break;
-            case 'version:minor':
+            case 'minor':
               nextVersion = `${major}.${dateCode}.0`;
               break;
-            case 'version:patch': {
+            case 'patch': {
               const nextPatch = currentMinor === dateCode ? currentPatch + 1 : 1;
               nextVersion = `${major}.${dateCode}.${nextPatch}`;
               break;
