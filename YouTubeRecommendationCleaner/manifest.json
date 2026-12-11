@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YouTube Recommendation Cleaner",
-  "version": "1.261211.1",
+  "version": "1.261211.2",
   "description": "Hides unusually low-performing recent videos from the YouTube watch-page sidebar.",
   "permissions": [
     "storage"
