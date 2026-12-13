@@ -188,6 +188,34 @@ describe("settings", () => {
   });
 });
 
+describe("diagnostics and scheduling", () => {
+  it("only writes debug output when debug logging is enabled", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    api.debugLog("hidden");
+    expect(log).not.toHaveBeenCalled();
+
+    api.setEnabledDebug(true);
+    api.debugLog("visible");
+    expect(log).toHaveBeenCalledWith("[Recommendation Cleaner]", "visible");
+  });
+
+  it("coalesces repeated evaluation requests into one timer", () => {
+    vi.clearAllTimers();
+    api.evaluate();
+    api.scheduleEvaluation();
+    api.scheduleEvaluation();
+
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it("restarts the mutation observer cleanly", () => {
+    const disconnect = vi.spyOn(MutationObserver.prototype, "disconnect");
+    api.startObserver();
+
+    expect(disconnect).toHaveBeenCalled();
+  });
+});
+
 describe("evaluate", () => {
   function addSidebar(...cards) {
     const sidebar = document.createElement("ytd-item-section-renderer");
