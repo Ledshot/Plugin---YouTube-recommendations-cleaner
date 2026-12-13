@@ -1,0 +1,228 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+let api;
+
+async function loadContentScript() {
+  globalThis.__YT_RECOMMENDATION_CLEANER_TEST__ = true;
+  globalThis.chrome = {
+    storage: {
+      local: {
+        get: vi.fn((defaults, callback) => callback({ ...defaults }))
+      },
+      onChanged: {
+        addListener: vi.fn()
+      }
+    }
+  };
+
+  await import("../content.js");
+  api = globalThis.__YT_RECOMMENDATION_CLEANER_TEST_API__;
+}
+
+function makeCard({ views = "100 views", age = "2 days ago", badge = "" } = {}) {
+  const card = document.createElement("yt-lockup-view-model");
+  const metadata = document.createElement("div");
+  metadata.className = "ytContentMetadataViewModelMetadataRow";
+  metadata.innerText = `${views}\n${age}`;
+  card.innerText = `${views}\n${age}\n${badge}`;
+
+  if (badge) {
+    const badgeElement = document.createElement("badge-shape");
+    badgeElement.innerText = badge;
+    card.append(badgeElement);
+  }
+
+  card.append(metadata);
+  return card;
+}
+
+beforeEach(async () => {
+  vi.useFakeTimers();
+  document.body.innerHTML = "";
+  delete globalThis.__YT_RECOMMENDATION_CLEANER_TEST_API__;
+  await vi.resetModules();
+  await loadContentScript();
+});
+
+afterEach(() => {
+  vi.runOnlyPendingTimers();
+  vi.useRealTimers();
+  document.body.innerHTML = "";
+  delete globalThis.__YT_RECOMMENDATION_CLEANER_TEST__;
+  delete globalThis.__YT_RECOMMENDATION_CLEANER_TEST_API__;
+  delete globalThis.chrome;
+});
+
+describe("parseCount", () => {
+  it.each([
+    ["1,234 views", 1234],
+    ["729k views", 729000],
+    ["1.5M views", 1500000],
+    ["2 billion views", 2000000000],
+    ["42 views", 42]
+  ])("parses %s", (input, expected) => {
+    expect(api.parseCount(input)).toBe(expected);
+  });
+
+  it.each([null, "", "No views yet", "1.2k subscribers"])(
+    "returns null for invalid input: %s",
+    input => expect(api.parseCount(input)).toBeNull()
+  );
+});
+
+describe("parseAgeHours", () => {
+  it.each([
+    ["30 minutes ago", 0.5],
+    ["2 hours ago", 2],
+    ["1 day ago", 24],
+    ["2 weeks ago", 336],
+    ["1 month ago", 720],
+    ["1 year ago", 8760],
+    ["1,5 hours ago", 1.5]
+  ])("converts %s to hours", (input, expected) => {
+    expect(api.parseAgeHours(input)).toBeCloseTo(expected);
+  });
+
+  it.each([null, "", "yesterday", "2 days"])(
+    "returns null for invalid input: %s",
+    input => expect(api.parseAgeHours(input)).toBeNull()
+  );
+});
+
+describe("card classification", () => {
+  it("reads badge text and aria labels", () => {
+    const card = document.createElement("div");
+    const badge = document.createElement("badge-shape");
+    badge.setAttribute("aria-label", "LIVE");
+    card.append(badge);
+
+    expect(api.getBadgeText(card)).toContain("live");
+  });
+
+  it("identifies current livestreams", () => {
+    expect(api.isLiveStream(makeCard({ badge: "LIVE" }))).toBe(true);
+    expect(api.isLiveStream(makeCard({ badge: "2:15" }))).toBe(false);
+  });
+
+  it("identifies past livestream recordings", () => {
+    expect(api.isVod(makeCard({ badge: "Streamed 3 days ago" }))).toBe(true);
+    expect(api.isVod(makeCard())).toBe(false);
+  });
+});
+
+describe("getCardMetadata", () => {
+  it("extracts views, age and estimated views per day", () => {
+    const result = api.getCardMetadata(makeCard({
+      views: "1,200 views",
+      age: "2 days ago"
+    }));
+
+    expect(result).toEqual({
+      views: 1200,
+      ageHours: 48,
+      viewsPerDay: 600
+    });
+  });
+
+  it("returns null when metadata is missing or unusable", () => {
+    expect(api.getCardMetadata(makeCard({ views: "unknown", age: "2 days ago" }))).toBeNull();
+    expect(api.getCardMetadata(makeCard({ views: "100 views", age: "0 hours ago" }))).toBeNull();
+  });
+});
+
+describe("DOM and calculation helpers", () => {
+  it("gets recommendation cards from the watch sidebar", () => {
+    const sidebar = document.createElement("ytd-item-section-renderer");
+    sidebar.className = "ytd-watch-next-secondary-results-renderer";
+    const card = document.createElement("yt-lockup-view-model");
+    sidebar.append(card);
+    document.body.append(sidebar);
+
+    expect(api.getCards()).toEqual([card]);
+  });
+
+  it("returns null for an empty median and calculates odd and even medians", () => {
+    expect(api.median([])).toBeNull();
+    expect(api.median([9, 1, 5])).toBe(5);
+    expect(api.median([10, 2, 6, 4])).toBe(5);
+  });
+});
+
+describe("settings", () => {
+  it("uses built-in defaults when custom rules are disabled", () => {
+    api.applySettings({
+      useCustomRules: false,
+      minAgeHours: 8,
+      maxAgeDays: 2,
+      maxViewsPerDay: 20,
+      relativeMedianFraction: 0.4,
+      filterVods: false
+    });
+
+    expect(api.CONFIG).toMatchObject({
+      minAgeHours: 1,
+      maxAgeDays: 14,
+      maxViewsPerDay: 1500,
+      relativeMedianFraction: 0.15,
+      filterVods: true
+    });
+  });
+
+  it("applies and bounds custom rule values", () => {
+    api.applySettings({
+      useCustomRules: true,
+      minAgeHours: 12,
+      maxAgeDays: 0,
+      maxViewsPerDay: -5,
+      relativeMedianFraction: 0.9,
+      filterVods: false
+    });
+
+    expect(api.CONFIG).toMatchObject({
+      minAgeHours: 12,
+      maxAgeDays: 0.5,
+      maxViewsPerDay: 0,
+      relativeMedianFraction: 0.5,
+      filterVods: false
+    });
+  });
+});
+
+describe("evaluate", () => {
+  function addSidebar(...cards) {
+    const sidebar = document.createElement("ytd-item-section-renderer");
+    sidebar.className = "ytd-watch-next-secondary-results-renderer";
+    sidebar.append(...cards);
+    document.body.append(sidebar);
+  }
+
+  it("removes previously hidden classes when filtering is disabled", () => {
+    const card = makeCard();
+    card.classList.add(api.HIDDEN_CLASS);
+    addSidebar(card);
+
+    api.setEnabledFiltering(false);
+    api.evaluate();
+
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+
+  it("always hides current livestreams", () => {
+    const liveCard = makeCard({ badge: "LIVE" });
+    addSidebar(liveCard);
+
+    api.evaluate();
+
+    expect(liveCard.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+
+  it("hides VODs when the VOD filter is enabled", () => {
+    const vodCard = makeCard({ badge: "Streamed 3 days ago" });
+    addSidebar(vodCard);
+    api.CONFIG.filterVods = true;
+
+    api.evaluate();
+
+    expect(vodCard.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+});
