@@ -303,4 +303,29 @@
 
   document.addEventListener("yt-navigate-finish", scheduleEvaluation);
   window.addEventListener("popstate", scheduleEvaluation);
+
+  // Expose internals only when explicitly enabled by the unit-test environment.
+  // This keeps the production content-script surface unchanged.
+  if (globalThis.__YT_RECOMMENDATION_CLEANER_TEST__ === true) {
+    globalThis.__YT_RECOMMENDATION_CLEANER_TEST_API__ = {
+      DEFAULT_RULES,
+      CONFIG,
+      HIDDEN_CLASS,
+      debugLog,
+      applySettings,
+      parseCount,
+      parseAgeHours,
+      getBadgeText,
+      isLiveStream,
+      isVod,
+      getCardMetadata,
+      getCards,
+      median,
+      evaluate,
+      scheduleEvaluation,
+      startObserver,
+      setEnabledFiltering(value) { enabledfiltering = value; },
+      setEnabledDebug(value) { enableddebug = value; }
+    };
+  }
 })();
