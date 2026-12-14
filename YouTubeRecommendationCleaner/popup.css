@@ -133,3 +133,60 @@ footer {
 .placeholder-panel { min-height: 190px; padding: 12px 2px; }
 .placeholder-panel h2 { margin: 4px 0 7px; font-size: 14px; }
 .placeholder-panel > p { min-height: 70px; margin: 0; color: #5f6368; font-size: 11px; }
+
+/* Follow the operating-system/browser appearance in both Chromium browsers. */
+:root { color-scheme: light dark; }
+
+@media (prefers-color-scheme: dark) {
+  body { color: #e8eaed; background: #202124; }
+  header p,
+  .toggle-row span,
+  .hint,
+  .hint-inline,
+  .range-labels,
+  .number-field-row span,
+  .note { color: #9aa0a6; }
+
+  .toggle-row,
+  .setting,
+  footer { border-color: #3c4043; }
+
+  .switch-track { background: #5f6368; }
+  .switch input:checked + .switch-track { background: #81c995; }
+
+  .dual-range input::-webkit-slider-runnable-track,
+  .dual-range input::-moz-range-track { background: #5f6368; }
+  .dual-range input::-webkit-slider-thumb,
+  .dual-range input::-moz-range-thumb {
+    border-color: #202124;
+    background: #8ab4f8;
+    box-shadow: 0 0 0 1px #8ab4f8;
+  }
+  .single-range { accent-color: #8ab4f8; }
+
+  .number-input {
+    color: #e8eaed;
+    background: #292a2d;
+    border-color: #5f6368;
+  }
+  .number-input:focus { outline-color: #3c5a7d; border-color: #8ab4f8; }
+
+  .note { background: #292a2d; }
+  footer,
+  .footer-brand,
+  .footer-version { color: #9aa0a6; }
+
+  .tabs { background: #292a2d; }
+  .tab-button { color: #bdc1c6; }
+  .tab-button.active {
+    color: #e8eaed;
+    background: #3c4043;
+    box-shadow: 0 1px 3px #00000055;
+  }
+  .tab-button:focus-visible { outline-color: #8ab4f8; }
+
+  .tab-panel h2 { color: #e8eaed; }
+  #status-filtering,
+  .status-debug,
+  #custom-rules-status { color: #81c995 !important; }
+}
