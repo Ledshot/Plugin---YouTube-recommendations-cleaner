@@ -12,26 +12,32 @@
       <div class="logo">▶</div>
       <div>
         <h1>Recommendation Cleaner</h1>
-        <p>YouTube watch-page sidebar</p>
+        <p>YouTube feed and watch-page filtering</p>
       </div>
     </header>
 
     <nav class="tabs" role="tablist" aria-label="YouTube sections">
-      <button class="tab-button" id="tab-homepage" type="button" role="tab" aria-selected="false" aria-controls="panel-homepage" data-tab="homepage">Homepage</button>
-      <button class="tab-button" id="tab-subscriptions" type="button" role="tab" aria-selected="false" aria-controls="panel-subscriptions" data-tab="subscriptions">Subscriptions</button>
-      <button class="tab-button active" id="tab-watch-next" type="button" role="tab" aria-selected="true" aria-controls="panel-watch-next" data-tab="watch-next">Watch next</button>
+      <button class="tab-button active" id="tab-livestreams" type="button" role="tab" aria-selected="true" aria-controls="panel-livestreams" data-tab="livestreams">Livestreams</button>
+      <button class="tab-button" id="tab-watch-next" type="button" role="tab" aria-selected="false" aria-controls="panel-watch-next" data-tab="watch-next">Watch next</button>
     </nav>
 
-    <section class="tab-panel placeholder-panel" id="panel-homepage" role="tabpanel" aria-labelledby="tab-homepage" hidden>
-      <h2>Homepage</h2>
-      <p>Homepage filtering controls will be added here in a future update.</p>
-      <section class="toggle-row debug-row"><div><strong>Developer mode</strong><span class="status-debug">Loading…</span></div><label class="switch" aria-label="Enable developer mode"><input class="enabled-debug" type="checkbox"><span class="switch-track"></span></label></section>
-    </section>
-
-    <section class="tab-panel placeholder-panel" id="panel-subscriptions" role="tabpanel" aria-labelledby="tab-subscriptions" hidden>
-      <h2>Subscriptions</h2>
-      <p>Subscription filtering controls will be added here in a future update.</p>
-      <section class="toggle-row debug-row"><div><strong>Developer mode</strong><span class="status-debug">Loading…</span></div><label class="switch" aria-label="Enable developer mode"><input class="enabled-debug" type="checkbox"><span class="switch-track"></span></label></section>
+    <section class="tab-panel" id="panel-livestreams" role="tabpanel" aria-labelledby="tab-livestreams">
+      <h2>Livestreams</h2>
+      <p class="hint-inline">Controls for the YouTube Homepage and Subscriptions feed.</p>
+      <section class="toggle-row compact">
+        <div>
+          <strong>Hide livestream recordings (VODs)</strong>
+          <span>Current live streams are always hidden</span>
+        </div>
+        <label class="switch" aria-label="Hide past livestream VODs">
+          <input id="filter-vods" type="checkbox">
+          <span class="switch-track"></span>
+        </label>
+      </section>
+      <section class="toggle-row debug-row">
+        <div><strong>Developer mode</strong><span class="status-debug">Loading…</span></div>
+        <label class="switch" aria-label="Enable developer mode"><input class="enabled-debug" type="checkbox"><span class="switch-track"></span></label>
+      </section>
     </section>
 
     <section class="tab-panel" id="panel-watch-next" role="tabpanel" aria-labelledby="tab-watch-next">
@@ -91,16 +97,6 @@
         <div class="range-labels"><span>0%</span><span>50%</span></div>
       </div>
 
-      <div class="toggle-row compact">
-        <div>
-          <strong>Hide livestream recordings (VODs)</strong>
-          <span>Current live streams are always hidden</span>
-        </div>
-        <label class="switch" aria-label="Hide past livestream VODs">
-          <input id="filter-vods" type="checkbox">
-          <span class="switch-track"></span>
-        </label>
-      </div>
       </fieldset>
     </section>
 

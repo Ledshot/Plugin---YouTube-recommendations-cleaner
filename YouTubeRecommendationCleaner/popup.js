@@ -114,7 +114,8 @@ function saveAgeRange() {
 function loadSettings(settings) {
   toggleFiltering.checked = settings.enabledFiltering !== false;
   updateStatusDebug(settings.enabledDebug === true);
-  selectTab(["homepage", "subscriptions", "watch-next"].includes(settings.selectedPopupTab) ? settings.selectedPopupTab : "watch-next");
+  const savedTab = ["homepage", "subscriptions"].includes(settings.selectedPopupTab) ? "livestreams" : settings.selectedPopupTab;
+  selectTab(["livestreams", "watch-next"].includes(savedTab) ? savedTab : "livestreams");
   useCustomRules.checked = settings.useCustomRules === true;
   updateCustomRulesState(useCustomRules.checked);
   filterVods.checked = settings.filterVods !== false;

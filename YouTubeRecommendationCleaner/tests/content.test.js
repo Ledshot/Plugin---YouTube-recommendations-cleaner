@@ -164,8 +164,21 @@ describe("settings", () => {
       maxAgeDays: 14,
       maxViewsPerDay: 1500,
       relativeMedianFraction: 0.15,
+      filterVods: false
+    });
+  });
+
+  it("keeps the VOD preference independent when custom rules are disabled", () => {
+    api.applySettings({
+      useCustomRules: false,
+      minAgeHours: 8,
+      maxAgeDays: 2,
+      maxViewsPerDay: 20,
+      relativeMedianFraction: 0.4,
       filterVods: true
     });
+
+    expect(api.CONFIG.filterVods).toBe(true);
   });
 
   it("applies and bounds custom rule values", () => {
@@ -253,4 +266,50 @@ describe("evaluate", () => {
 
     expect(vodCard.classList.contains(api.HIDDEN_CLASS)).toBe(true);
   });
+
+  function addFeedCard(path, badge) {
+    window.history.pushState({}, "", path);
+    const renderer = document.createElement("ytd-rich-item-renderer");
+    const card = makeCard({ badge });
+    renderer.append(card);
+    document.body.append(renderer);
+    return renderer;
+  }
+
+  it.each(["/", "/feed/subscriptions"])(
+    "hides VODs on the %s feed when the VOD filter is enabled",
+    path => {
+      const vodCard = addFeedCard(path, "Streamed 3 days ago");
+      api.CONFIG.filterVods = true;
+
+      api.evaluate();
+
+      expect(api.getFeedCards()).toEqual([vodCard]);
+      expect(vodCard.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    }
+  );
+
+  it.each(["/", "/feed/subscriptions"])(
+    "keeps VODs visible on the %s feed when the VOD filter is disabled",
+    path => {
+      const vodCard = addFeedCard(path, "Streamed 3 days ago");
+      api.CONFIG.filterVods = false;
+
+      api.evaluate();
+
+      expect(vodCard.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+    }
+  );
+
+  it.each(["/", "/feed/subscriptions"])(
+    "always hides current livestreams on the %s feed",
+    path => {
+      const liveCard = addFeedCard(path, "LIVE");
+      api.CONFIG.filterVods = false;
+
+      api.evaluate();
+
+      expect(liveCard.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    }
+  );
 });
