@@ -196,11 +196,8 @@
       settings: { ...CONFIG }
     });
 
-    if (!enabledfiltering) {
-      [...cards, ...feedCards].forEach(card => card.classList.remove(HIDDEN_CLASS));
-      return;
-    }
-
+    // Livestream exclusions are independent of the Watch next performance filter.
+    // This keeps current live streams hidden and honours the VOD preference on every page.
     filterFeedCards(feedCards);
     cards.forEach(card => card.classList.remove(HIDDEN_CLASS));
 
@@ -219,6 +216,9 @@
 
       return true;
     });
+
+    // The master Filtering switch controls performance-based Watch next filtering only.
+    if (!enabledfiltering) return;
 
     const records = comparisonCards.map(card => ({ card, data: getCardMetadata(card) }));
     const comparisonPopulation = records.filter(record => record.data !== null);
@@ -357,6 +357,8 @@
       isVod,
       getCardMetadata,
       getCards,
+      getFeedCards,
+      filterFeedCards,
       median,
       evaluate,
       scheduleEvaluation,
