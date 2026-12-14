@@ -12,6 +12,7 @@
   const CONFIG = {
     sidebarSelector: "ytd-item-section-renderer.ytd-watch-next-secondary-results-renderer",
     cardSelector: "yt-lockup-view-model",
+    feedCardSelector: "ytd-rich-item-renderer, ytd-video-renderer, yt-lockup-view-model",
     ...DEFAULT_RULES
   };
 
@@ -40,7 +41,9 @@
     CONFIG.relativeMedianFraction = Number.isFinite(relativeMedianFraction)
       ? Math.min(0.5, Math.max(0, relativeMedianFraction))
       : DEFAULT_RULES.relativeMedianFraction;
-    CONFIG.filterVods = rules.filterVods !== false;
+    // VOD filtering is a standalone preference shared by the Homepage,
+    // Subscriptions feed, and Watch next. It is not part of custom performance rules.
+    CONFIG.filterVods = settings.filterVods !== false;
   }
 
   function parseCount(value) {
@@ -141,6 +144,36 @@
     return sidebar ? [...sidebar.querySelectorAll(CONFIG.cardSelector)] : [];
   }
 
+  function isFeedPage() {
+    return location.pathname === "/" || location.pathname === "/feed/subscriptions";
+  }
+
+  function getFeedCards() {
+    if (!isFeedPage()) return [];
+
+    return [...document.querySelectorAll(CONFIG.feedCardSelector)].filter(card => {
+      if (card.closest(CONFIG.sidebarSelector)) return false;
+      // Prefer the outer YouTube renderer to avoid evaluating nested lockup models twice.
+      if (card.matches("yt-lockup-view-model") &&
+          card.closest("ytd-rich-item-renderer, ytd-video-renderer")) return false;
+      return true;
+    });
+  }
+
+  function filterFeedCards(cards) {
+    cards.forEach(card => {
+      card.classList.remove(HIDDEN_CLASS);
+
+      if (isLiveStream(card)) {
+        card.classList.add(HIDDEN_CLASS);
+        debugLog("Hid current livestream from feed");
+      } else if (CONFIG.filterVods && isVod(card)) {
+        card.classList.add(HIDDEN_CLASS);
+        debugLog("Hid past livestream VOD from feed");
+      }
+    });
+  }
+
   function median(values) {
     if (!values.length) return null;
     const sorted = [...values].sort((a, b) => a - b);
@@ -153,18 +186,22 @@
   function evaluate() {
     scheduled = false;
     const cards = getCards();
+    const feedCards = getFeedCards();
 
     debugLog("Evaluation started", {
       enabled: enabledfiltering,
-      cardsFound: cards.length,
+      watchNextCardsFound: cards.length,
+      feedCardsFound: feedCards.length,
+      page: location.pathname,
       settings: { ...CONFIG }
     });
 
     if (!enabledfiltering) {
-      cards.forEach(card => card.classList.remove(HIDDEN_CLASS));
+      [...cards, ...feedCards].forEach(card => card.classList.remove(HIDDEN_CLASS));
       return;
     }
 
+    filterFeedCards(feedCards);
     cards.forEach(card => card.classList.remove(HIDDEN_CLASS));
 
     const comparisonCards = cards.filter(card => {
