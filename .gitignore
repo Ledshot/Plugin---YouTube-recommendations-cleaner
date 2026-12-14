@@ -1,0 +1,12 @@
+﻿################################################################################
+# This .gitignore file was automatically created by Microsoft(R) Visual Studio.
+################################################################################
+
+/YouTubeRecommendationCleaner/.vs/YouTubeRecommendationCleaner/FileContentIndex
+/YouTubeRecommendationCleaner/.vs/YouTubeRecommendationCleaner/config/applicationhost.config
+/YouTubeRecommendationCleaner/.vs/VSWorkspaceState.json
+/YouTubeRecommendationCleaner/.vs/slnx.sqlite
+/YouTubeRecommendationCleaner/.vs/ProjectSettings.json
+/YouTubeRecommendationCleaner/.vs/YouTubeRecommendationCleaner/v18/DocumentLayout.json
+/YouTubeRecommendationCleaner/.vs/YouTubeRecommendationCleaner/v18/DocumentLayout.backup.json
+/YouTubeRecommendationCleaner/.vs/YouTubeRecommendationCleaner/v18/.wsuo
