@@ -9,9 +9,19 @@
   "host_permissions": [
     "https://www.youtube.com/*"
   ],
+  "icons": {
+    "16": "assets/cleaner-logo-64.png",
+    "32": "assets/cleaner-logo-64.png",
+    "48": "assets/cleaner-logo-64.png",
+    "128": "assets/cleaner-logo-64.png"
+  },
   "action": {
     "default_title": "Recommendation Cleaner",
-    "default_popup": "popup.html"
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "assets/cleaner-logo-64.png",
+      "32": "assets/cleaner-logo-64.png"
+    }
   },
   "content_scripts": [
     {
