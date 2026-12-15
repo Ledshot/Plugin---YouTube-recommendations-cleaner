@@ -533,4 +533,19 @@ describe("evaluate", () => {
       expect(liveCard.classList.contains(api.HIDDEN_CLASS)).toBe(true);
     }
   );
+
+  it("allows a whitelisted livestream on the feed without changing VOD filtering", () => {
+    const liveCard = addFeedCard("/", "LIVE");
+    const channel = document.createElement("a");
+    channel.href = "/channel/UCabc123";
+    channel.textContent = "Example Channel";
+    liveCard.append(channel);
+    api.CONFIG.livestreamPolicy = 3;
+    api.CONFIG.livestreamWhitelist = [{ channelId: "UCabc123", channelName: "Saved channel name" }];
+    api.CONFIG.filterVods = true;
+
+    api.evaluate();
+
+    expect(liveCard.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
 });
