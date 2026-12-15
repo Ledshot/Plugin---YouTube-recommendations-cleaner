@@ -270,8 +270,14 @@ describe("Shorts filtering", () => {
     window.history.pushState({}, "", "/results?search_query=test");
     const shelf = addShortsShelf();
     const chip = document.createElement("yt-chip-cloud-chip-renderer");
-    chip.textContent = "Shorts";
-    document.body.append(chip);
+    const label = document.createElement("div");
+    label.className = "ytChipShapeText";
+    label.textContent = "Shorts";
+    chip.append(label);
+    const chips = document.createElement("div");
+    chips.id = "chips";
+    chips.append(chip);
+    document.body.append(chips);
     api.CONFIG.enabledShortsFiltering = true;
     api.CONFIG.shortsStrictness = 2;
 
