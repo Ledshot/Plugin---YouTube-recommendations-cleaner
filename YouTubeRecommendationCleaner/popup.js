@@ -51,6 +51,8 @@ const DEFAULTS = {
   maxViewsPerDay: 1500,
   relativeMedianFraction: 0.15,
   filterVods: true,
+  livestreamPolicy: 1,
+  livestreamWhitelist: [],
   enabledShortsFiltering: false,
   shortsStrictness: 1,
   hideShortsNavigation: false
@@ -203,7 +205,10 @@ function loadSettings(settings) {
   selectTab(["livestreams", "watch-next", "shorts"].includes(savedTab) ? savedTab : "livestreams");
   useCustomRules.checked = settings.useCustomRules === true;
   updateCustomRulesState(useCustomRules.checked);
-  filterVods.checked = settings.filterVods !== false;\n  livestreamPolicy.value = Math.max(1, Math.min(4, Math.round(Number(settings.livestreamPolicy) || 1)));\n  updateLivestreamPolicy();\n  renderWhitelist(settings.livestreamWhitelist);
+  filterVods.checked = settings.filterVods !== false;
+  livestreamPolicy.value = Math.max(1, Math.min(4, Math.round(Number(settings.livestreamPolicy) || 1)));
+  updateLivestreamPolicy();
+  renderWhitelist(settings.livestreamWhitelist);
   shortsFiltering.checked = settings.enabledShortsFiltering === true;
   hideShortsNavigation.checked = settings.hideShortsNavigation === true;
   shortsStrictness.value = Math.max(1, Math.min(4, Math.round(Number(settings.shortsStrictness) || 1)));
@@ -241,7 +246,13 @@ useCustomRules.addEventListener("change", () => {
   updateCustomRulesState(useCustomRules.checked);
 });
 
-livestreamPolicy.addEventListener("input", () => {\n  const value = Number(livestreamPolicy.value);\n  chrome.storage.local.set({ livestreamPolicy: value });\n  updateLivestreamPolicy();\n});\n\nfilterVods.addEventListener("change", () => {
+livestreamPolicy.addEventListener("input", () => {
+  const value = Number(livestreamPolicy.value);
+  chrome.storage.local.set({ livestreamPolicy: value });
+  updateLivestreamPolicy();
+});
+
+filterVods.addEventListener("change", () => {
   chrome.storage.local.set({ filterVods: filterVods.checked });
 });
 
