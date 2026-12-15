@@ -246,11 +246,21 @@
   }
 
   function getShortsNavigationLinks() {
-    return [...document.querySelectorAll(
-      'ytd-guide-entry-renderer a[href="/shorts"], ytd-mini-guide-entry-renderer a[href="/shorts"], a[ href="/shorts" ]'
-    )].map(link => link.closest(
-      "ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer"
-    ) || link);
+    const entries = [...document.querySelectorAll(
+      "#items > ytd-guide-entry-renderer, ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer"
+    )];
+
+    return [...new Set(entries.filter(entry => {
+      const endpoint = entry.querySelector("#endpoint");
+      const href = endpoint?.getAttribute("href") ||
+        endpoint?.querySelector('a[href]')?.getAttribute("href") ||
+        entry.querySelector('a[href]')?.getAttribute("href");
+      const label = entry.querySelector(
+        "#endpoint yt-formatted-string, #endpoint tp-yt-paper-item yt-formatted-string, yt-formatted-string"
+      )?.textContent?.trim().toLowerCase();
+
+      return isShortsUrl(href) || href === "/shorts" || label === "shorts";
+    }))];
   }
 
   function applyShortsFiltering() {
