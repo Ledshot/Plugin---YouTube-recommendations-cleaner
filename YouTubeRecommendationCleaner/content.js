@@ -75,6 +75,9 @@
       link.closest("[data-channel-external-id]")?.getAttribute("data-channel-external-id") ||
       link.getAttribute("data-ytid") ||
       link.closest("[data-ytid]")?.getAttribute("data-ytid") ||
+      link.getAttribute("channel-id") ||
+      link.closest("[channel-id]")?.getAttribute("channel-id") ||
+      link.closest("[external-id]")?.getAttribute("external-id") ||
       path.match(/^\/channel\/(UC[\w-]+)/)?.[1] ||
       (path.startsWith("/@") ? path : null);
     if (!channelId) return null;
