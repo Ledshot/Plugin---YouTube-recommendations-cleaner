@@ -7,6 +7,8 @@
     maxViewsPerDay: 1500,
     relativeMedianFraction: 0.15,
     filterVods: true,
+    livestreamPolicy: 1,
+    livestreamWhitelist: [],
     enabledShortsFiltering: false,
     shortsStrictness: 1,
     hideShortsNavigation: false
@@ -49,6 +51,118 @@
     // VOD filtering is a standalone preference shared by the Homepage,
     // Subscriptions feed, and Watch next. It is not part of custom performance rules.
     CONFIG.filterVods = settings.filterVods !== false;
+    CONFIG.livestreamPolicy = Math.max(1, Math.min(4, Math.round(Number(settings.livestreamPolicy) || 1)));
+    CONFIG.livestreamWhitelist = normaliseWhitelist(settings.livestreamWhitelist);
+  }
+
+  function normaliseWhitelist(entries) {
+    if (!Array.isArray(entries)) return [];
+    const unique = new Map();
+    entries.forEach(entry => {
+      const channelId = String(entry?.channelId || "").trim();
+      const channelName = String(entry?.channelName || "").trim();
+      if (channelId && channelName && !unique.has(channelId)) unique.set(channelId, { channelId, channelName });
+    });
+    return [...unique.values()];
+  }
+
+  function getChannelIdentity(link) {
+    if (!link) return null;
+    const href = link.getAttribute("href") || "";
+    const url = new URL(href, location.origin);
+    const path = url.pathname.replace(/\/$/, "");
+    const channelId = link.getAttribute("data-channel-external-id") ||
+      link.closest("[data-channel-external-id]")?.getAttribute("data-channel-external-id") ||
+      link.getAttribute("data-ytid") ||
+      link.closest("[data-ytid]")?.getAttribute("data-ytid") ||
+      link.getAttribute("channel-id") ||
+      link.closest("[channel-id]")?.getAttribute("channel-id") ||
+      link.closest("[external-id]")?.getAttribute("external-id") ||
+      path.match(/^\/channel\/(UC[\w-]+)/)?.[1] ||
+      (path.startsWith("/@") ? path : null);
+    if (!channelId) return null;
+    const channelName = (link.textContent || link.getAttribute("aria-label") || "").trim();
+    return { channelId, channelName: channelName || channelId };
+  }
+
+  function getCardChannel(card) {
+    const links = [...card.querySelectorAll('a[href]')];
+    const channelLink = links.find(link => {
+      const href = link.getAttribute("href") || "";
+      return /^\/(?:channel\/UC[\w-]+|@[\w.-]+)/.test(new URL(href, location.origin).pathname);
+    });
+    return getChannelIdentity(channelLink);
+  }
+
+  function getSubscribedChannelIds() {
+    return new Set([...document.querySelectorAll(
+      "ytd-guide-entry-renderer a[href], ytd-mini-guide-entry-renderer a[href]"
+    )].map(link => getChannelIdentity(link)?.channelId).filter(Boolean));
+  }
+
+  function isLivestreamAllowed(card) {
+    const policy = CONFIG.livestreamPolicy;
+    if (policy === 4) return true;
+    if (policy === 1) return false;
+    const channel = getCardChannel(card);
+    if (!channel) return false;
+    if (policy === 2) return getSubscribedChannelIds().has(channel.channelId);
+    return CONFIG.livestreamWhitelist.some(entry => entry.channelId === channel.channelId);
+  }
+
+  function addWhitelistedChannel(channel) {
+    if (!channel?.channelId || !channel?.channelName) return false;
+    if (CONFIG.livestreamWhitelist.some(entry => entry.channelId === channel.channelId)) return false;
+    CONFIG.livestreamWhitelist = [...CONFIG.livestreamWhitelist, {
+      channelId: channel.channelId,
+      channelName: channel.channelName
+    }];
+    chrome.storage.local.set({ livestreamWhitelist: CONFIG.livestreamWhitelist });
+    return true;
+  }
+
+  function installChannelContextMenu() {
+    let menu = document.getElementById("yt-recommendation-cleaner-channel-menu");
+    if (!menu) {
+      menu = document.createElement("div");
+      menu.id = "yt-recommendation-cleaner-channel-menu";
+      menu.textContent = "Whitelist channel";
+      Object.assign(menu.style, {
+        position: "fixed", zIndex: "999999", display: "none",
+        padding: "10px 14px", borderRadius: "8px", background: "#282828",
+        color: "#fff", font: "13px Arial, sans-serif", cursor: "pointer",
+        boxShadow: "0 2px 8px rgba(0,0,0,.35)"
+      });
+      document.documentElement.append(menu);
+      menu.addEventListener("click", () => {
+        if (menu._channel) {
+          const added = addWhitelistedChannel(menu._channel);
+          menu.textContent = added ? "Channel whitelisted" : "Already whitelisted";
+          setTimeout(() => { menu.style.display = "none"; }, 700);
+          scheduleEvaluation();
+        }
+      });
+    }
+
+    document.addEventListener("contextmenu", event => {
+      const link = event.target.closest?.('a[href]');
+      const channel = getChannelIdentity(link);
+      if (!channel || !channel.channelName || channel.channelName === channel.channelId) {
+        menu.style.display = "none";
+        return;
+      }
+      event.preventDefault();
+      menu._channel = channel;
+      menu.textContent = CONFIG.livestreamWhitelist.some(entry => entry.channelId === channel.channelId)
+        ? "Already whitelisted" : "Whitelist channel";
+      menu.style.left = `${Math.min(event.clientX, window.innerWidth - 190)}px`;
+      menu.style.top = `${Math.min(event.clientY, window.innerHeight - 45)}px`;
+      menu.style.display = "block";
+    });
+    document.addEventListener("click", event => {
+      if (!menu.contains(event.target)) menu.style.display = "none";
+    });
+    document.addEventListener("scroll", () => { menu.style.display = "none"; }, true);
   }
 
   function parseCount(value) {
@@ -169,9 +283,9 @@
     cards.forEach(card => {
       card.classList.remove(HIDDEN_CLASS);
 
-      if (isLiveStream(card)) {
+      if (isLiveStream(card) && !isLivestreamAllowed(card)) {
         card.classList.add(HIDDEN_CLASS);
-        debugLog("Hid current livestream from feed");
+        debugLog("Hid current livestream from feed", getCardChannel(card));
       } else if (CONFIG.filterVods && isVod(card)) {
         card.classList.add(HIDDEN_CLASS);
         debugLog("Hid past livestream VOD from feed");
@@ -335,7 +449,7 @@
     });
 
     // Livestream exclusions are independent of the Watch next performance filter.
-    // This keeps current live streams hidden and honours the VOD preference on every page.
+    // Feed livestreams follow the policy; VOD visibility remains a separate preference.
     filterFeedCards(feedCards);
     // Reset Watch Next recommendation decisions before applying Shorts rules,
     // otherwise the generic reset would undo Shorts sidebar hiding.
@@ -442,6 +556,8 @@
     maxViewsPerDay: 1500,
     relativeMedianFraction: 0.15,
     filterVods: true,
+    livestreamPolicy: 1,
+    livestreamWhitelist: [],
     enabledShortsFiltering: false,
     shortsStrictness: 1,
     hideShortsNavigation: false
@@ -452,6 +568,7 @@
     CONFIG.enabledShortsFiltering = result.enabledShortsFiltering === true;
     CONFIG.shortsStrictness = Math.max(1, Math.min(4, Math.round(Number(result.shortsStrictness) || 1)));
     CONFIG.hideShortsNavigation = result.hideShortsNavigation === true;
+    installChannelContextMenu();
     startObserver();
   });
 
@@ -469,7 +586,7 @@
     const settingKeys = [
       "useCustomRules", "minAgeHours", "maxAgeDays", "maxViewsPerDay",
       "relativeMedianFraction", "filterVods", "enabledShortsFiltering",
-      "shortsStrictness", "hideShortsNavigation"
+      "shortsStrictness", "hideShortsNavigation", "livestreamPolicy", "livestreamWhitelist"
     ];
     if (settingKeys.some(key => changes[key])) {
       chrome.storage.local.get({
@@ -480,7 +597,9 @@
         filterVods: true,
         enabledShortsFiltering: false,
         shortsStrictness: 1,
-        hideShortsNavigation: false
+        hideShortsNavigation: false,
+        livestreamPolicy: 1,
+        livestreamWhitelist: []
       }, settings => {
         applySettings(settings);
         CONFIG.enabledShortsFiltering = settings.enabledShortsFiltering === true;
@@ -515,6 +634,12 @@
       getCards,
       getFeedCards,
       filterFeedCards,
+      normaliseWhitelist,
+      getChannelIdentity,
+      getCardChannel,
+      getSubscribedChannelIds,
+      isLivestreamAllowed,
+      addWhitelistedChannel,
       isShortsUrl,
       hasShortsLink,
       getShortsTitle,

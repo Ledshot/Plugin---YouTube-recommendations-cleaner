@@ -7,7 +7,8 @@ async function loadContentScript() {
   globalThis.chrome = {
     storage: {
       local: {
-        get: vi.fn((defaults, callback) => callback({ ...defaults }))
+        get: vi.fn((defaults, callback) => callback({ ...defaults })),
+        set: vi.fn()
       },
       onChanged: {
         addListener: vi.fn()
@@ -198,6 +199,64 @@ describe("settings", () => {
       relativeMedianFraction: 0.5,
       filterVods: false
     });
+  });
+});
+
+describe("livestream policy and whitelist", () => {
+  function addChannelCard(channelPath = "/channel/UCabc123", name = "Example Channel") {
+    const card = makeCard({ badge: "LIVE" });
+    const link = document.createElement("a");
+    link.href = channelPath;
+    link.textContent = name;
+    card.append(link);
+    return card;
+  }
+
+  it("normalises whitelist entries by channel ID and retains the saved display name", () => {
+    expect(api.normaliseWhitelist([
+      { channelId: "UC1", channelName: "Original name" },
+      { channelId: "UC1", channelName: "Changed name" },
+      { channelId: "", channelName: "Invalid" }
+    ])).toEqual([{ channelId: "UC1", channelName: "Original name" }]);
+  });
+
+  it("extracts channel ID and display name from a channel link", () => {
+    const card = addChannelCard();
+    expect(api.getCardChannel(card)).toEqual({
+      channelId: "UCabc123",
+      channelName: "Example Channel"
+    });
+  });
+
+  it("adds a channel once and persists both ID and name", () => {
+    const channel = { channelId: "UCabc123", channelName: "Example Channel" };
+    expect(api.addWhitelistedChannel(channel)).toBe(true);
+    expect(api.addWhitelistedChannel(channel)).toBe(false);
+    expect(api.CONFIG.livestreamWhitelist).toEqual([channel]);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({ livestreamWhitelist: [channel] });
+  });
+
+  it.each([
+    [1, [], false],
+    [2, [], false],
+    [3, [{ channelId: "UCabc123", channelName: "Saved name" }], true],
+    [4, [], true]
+  ])("applies livestream policy level %s", (policy, whitelist, expectedAllowed) => {
+    const card = addChannelCard();
+    api.CONFIG.livestreamPolicy = policy;
+    api.CONFIG.livestreamWhitelist = whitelist;
+    expect(api.isLivestreamAllowed(card)).toBe(expectedAllowed);
+  });
+
+  it("allows subscribed channels at policy level two", () => {
+    const card = addChannelCard();
+    const guide = document.createElement("ytd-guide-entry-renderer");
+    const link = document.createElement("a");
+    link.href = "/channel/UCabc123";
+    guide.append(link);
+    document.body.append(guide);
+    api.CONFIG.livestreamPolicy = 2;
+    expect(api.isLivestreamAllowed(card)).toBe(true);
   });
 });
 
@@ -475,4 +534,19 @@ describe("evaluate", () => {
       expect(liveCard.classList.contains(api.HIDDEN_CLASS)).toBe(true);
     }
   );
+
+  it("allows a whitelisted livestream on the feed without changing VOD filtering", () => {
+    const liveCard = addFeedCard("/", "LIVE");
+    const channel = document.createElement("a");
+    channel.href = "/channel/UCabc123";
+    channel.textContent = "Example Channel";
+    liveCard.append(channel);
+    api.CONFIG.livestreamPolicy = 3;
+    api.CONFIG.livestreamWhitelist = [{ channelId: "UCabc123", channelName: "Saved channel name" }];
+    api.CONFIG.filterVods = true;
+
+    api.evaluate();
+
+    expect(liveCard.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
 });

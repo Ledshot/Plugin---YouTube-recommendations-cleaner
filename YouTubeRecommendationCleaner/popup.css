@@ -206,3 +206,14 @@ footer {
 @media (prefers-color-scheme: dark) {
   #shorts-strictness { accent-color: #8ab4f8; }
 }
+
+
+.livestream-setting { border-bottom: 1px solid #e8eaed; }
+.whitelist-section { padding: 12px 0 8px; }
+.whitelist-section .setting-heading { margin-bottom: 4px; }
+.whitelist-section .setting-heading span { color: #5f6368; font-size: 11px; }
+.whitelist-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 150px; overflow-y: auto; }
+.whitelist-empty { color: #5f6368; font-size: 11px; padding: 8px 0; }
+.whitelist-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-top: 1px solid #e8eaed; }
+.whitelist-item > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.whitelist-remove { border: 0; border-radius: 4px; padding: 4px 8px; color: #b3261e; background: #fce8e6; cursor: pointer; font-size: 11px; }

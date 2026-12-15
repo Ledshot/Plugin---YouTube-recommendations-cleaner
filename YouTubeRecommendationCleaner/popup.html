@@ -26,15 +26,34 @@
     <section class="tab-panel" id="panel-livestreams" role="tabpanel" aria-labelledby="tab-livestreams">
       <h2>Livestreams</h2>
       <p class="hint-inline">Controls for the YouTube Homepage and Subscriptions feed.</p>
+      <div class="setting livestream-setting">
+        <div class="setting-heading">
+          <label for="livestream-policy">Livestream filtering</label>
+          <strong id="livestream-policy-value">1 — Block all</strong>
+        </div>
+        <input id="livestream-policy" class="single-range" type="range" min="1" max="4" step="1" value="1">
+        <div class="range-labels"><span>Block all</span><span>Subscribed</span><span>Whitelist</span><span>Allow all</span></div>
+        <p id="livestream-policy-description" class="hint">Hide all current livestreams in the Homepage and Subscriptions feed.</p>
+      </div>
       <section class="toggle-row compact">
         <div>
           <strong>Hide livestream recordings (VODs)</strong>
-          <span>Current live streams are always hidden</span>
+          <span>Independent of livestream filtering</span>
         </div>
         <label class="switch" aria-label="Hide past livestream VODs">
           <input id="filter-vods" type="checkbox">
           <span class="switch-track"></span>
         </label>
+      </section>
+      <section class="whitelist-section">
+        <div class="setting-heading">
+          <strong>Whitelisted channels</strong>
+          <span id="whitelist-count">0 channels</span>
+        </div>
+        <p class="hint">Right-click a channel name on YouTube to add it here.</p>
+        <ul id="livestream-whitelist" class="whitelist-list" aria-live="polite">
+          <li class="whitelist-empty">No channels whitelisted yet.</li>
+        </ul>
       </section>
       <section class="toggle-row debug-row">
         <div><strong>Developer mode</strong><span class="status-debug">Loading…</span></div>
