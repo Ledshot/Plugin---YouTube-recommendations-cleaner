@@ -19,6 +19,7 @@
 
     <nav class="tabs" role="tablist" aria-label="YouTube sections">
       <button class="tab-button active" id="tab-livestreams" type="button" role="tab" aria-selected="true" aria-controls="panel-livestreams" data-tab="livestreams">Livestreams</button>
+      <button class="tab-button" id="tab-shorts" type="button" role="tab" aria-selected="false" aria-controls="panel-shorts" data-tab="shorts">Shorts</button>
       <button class="tab-button" id="tab-watch-next" type="button" role="tab" aria-selected="false" aria-controls="panel-watch-next" data-tab="watch-next">Watch next</button>
     </nav>
 
@@ -113,6 +114,45 @@
     </section>
 
     <p class="note">A video is hidden only when it meets both performance thresholds. Changes apply automatically on YouTube.</p>
+    </section>
+
+    <section class="tab-panel" id="panel-shorts" role="tabpanel" aria-labelledby="tab-shorts" hidden>
+      <h2>Shorts</h2>
+      <section class="toggle-row">
+        <div>
+          <strong>Filtering</strong>
+          <span id="shorts-filtering-status">Off — Shorts are unchanged</span>
+        </div>
+        <label class="switch" aria-label="Enable Shorts filtering">
+          <input id="enabled-shorts-filtering" type="checkbox" aria-controls="shorts-strictness-controls">
+          <span class="switch-track"></span>
+        </label>
+      </section>
+
+      <fieldset id="shorts-strictness-controls" class="shorts-settings" disabled hidden>
+        <div class="setting">
+          <div class="setting-heading">
+            <label for="shorts-strictness">Filtering strictness</label>
+            <strong id="shorts-strictness-value">1 — Sidebar</strong>
+          </div>
+          <input id="shorts-strictness" class="single-range" type="range" min="1" max="4" step="1" value="1">
+          <div class="range-labels"><span>Sidebar</span><span>Search</span><span>Subscriptions</span><span>Homepage</span></div>
+          <p id="shorts-strictness-description" class="hint">Remove Shorts from video-page sidebars.</p>
+        </div>
+      </fieldset>
+
+      <section class="toggle-row shorts-navigation-toggle">
+        <div>
+          <strong>Hide Shorts navigation link</strong>
+          <span>Remove the Shorts link from YouTube's left-hand menu.</span>
+        </div>
+        <label class="switch" aria-label="Hide the Shorts navigation link">
+          <input id="hide-shorts-navigation" type="checkbox">
+          <span class="switch-track"></span>
+        </label>
+      </section>
+
+      <p class="note">Filtering is disabled by default. Each strictness level includes all levels to its left.</p>
     </section>
 
     <footer>

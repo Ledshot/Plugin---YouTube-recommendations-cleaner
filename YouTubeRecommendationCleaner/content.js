@@ -6,13 +6,18 @@
     maxAgeDays: 14,
     maxViewsPerDay: 1500,
     relativeMedianFraction: 0.15,
-    filterVods: true
+    filterVods: true,
+    enabledShortsFiltering: false,
+    shortsStrictness: 1,
+    hideShortsNavigation: false
   };
 
   const CONFIG = {
     sidebarSelector: "ytd-item-section-renderer.ytd-watch-next-secondary-results-renderer",
     cardSelector: "yt-lockup-view-model",
     feedCardSelector: "ytd-rich-item-renderer, ytd-video-renderer, yt-lockup-view-model",
+    shortsShelfSelector: "ytd-reel-shelf-renderer, ytd-rich-shelf-renderer, ytd-rich-section-renderer, ytd-item-section-renderer.ytGridShelfViewModelHost, .ytGridShelfViewModelHost",
+    shortsCardSelector: "yt-lockup-view-model, ytd-compact-video-renderer, ytd-video-renderer",
     ...DEFAULT_RULES
   };
 
@@ -174,6 +179,139 @@
     });
   }
 
+  function isShortsUrl(url) {
+    if (!url) return false;
+    try {
+      const parsed = new URL(url, location.origin);
+      return parsed.pathname.startsWith("/shorts/");
+    } catch {
+      return false;
+    }
+  }
+
+  function hasShortsLink(element) {
+    return [...element.querySelectorAll('a[href]')].some(link =>
+      isShortsUrl(link.getAttribute("href"))
+    );
+  }
+
+  function getShortsTitle(element) {
+    const title = element.querySelector(
+      "#title, #title-text, h2, yt-formatted-string, .title"
+    );
+    return (title?.textContent || "").trim().toLowerCase();
+  }
+
+  function isShortsShelf(element) {
+    const title = getShortsTitle(element);
+    const isKnownShortsShelf = element.matches(
+      "ytd-reel-shelf-renderer, .ytGridShelfViewModelHost"
+    );
+    return title === "shorts" || title.startsWith("shorts ") ||
+      (isKnownShortsShelf && hasShortsLink(element));
+  }
+
+  function getShortsShelves() {
+    return [...new Set(document.querySelectorAll(CONFIG.shortsShelfSelector))]
+      .filter(isShortsShelf)
+      .filter(element => !element.closest(CONFIG.sidebarSelector));
+  }
+
+  function getShortsSidebarCards() {
+    const sidebar = document.querySelector(CONFIG.sidebarSelector);
+    if (!sidebar) return [];
+    return [...sidebar.querySelectorAll(CONFIG.shortsCardSelector)]
+      .filter(card => hasShortsLink(card));
+  }
+
+  function getShortsSearchFilter() {
+    if (location.pathname !== "/results") return [];
+
+    // Current YouTube search chips expose their visible label in
+    // .ytChipShapeText rather than reliably on the chip host itself.
+    const labels = [...document.querySelectorAll(
+      "#chips .ytChipShapeText, yt-chip-cloud-chip-renderer .ytChipShapeText"
+    )];
+
+    const chips = labels
+      .filter(label => (label.textContent || "").trim().toLowerCase() === "shorts")
+      .map(label => label.closest("yt-chip-cloud-chip-renderer"))
+      .filter(Boolean);
+
+    // Retain compatibility with older YouTube filter-chip markup.
+    const legacy = [...document.querySelectorAll("ytd-search-filter-renderer")]
+      .filter(element => (element.textContent || "").trim().toLowerCase() === "shorts");
+
+    return [...new Set([...chips, ...legacy])];
+  }
+
+  function getShortsNavigationLinks() {
+    const entries = [...document.querySelectorAll(
+      "#items > ytd-guide-entry-renderer, ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer"
+    )];
+
+    return [...new Set(entries.filter(entry => {
+      const endpoint = entry.querySelector("#endpoint");
+      const href = endpoint?.getAttribute("href") ||
+        endpoint?.querySelector('a[href]')?.getAttribute("href") ||
+        entry.querySelector('a[href]')?.getAttribute("href");
+      const label = entry.querySelector(
+        "#endpoint yt-formatted-string, #endpoint tp-yt-paper-item yt-formatted-string, yt-formatted-string"
+      )?.textContent?.trim().toLowerCase();
+
+      return isShortsUrl(href) || href === "/shorts" || label === "shorts";
+    }))];
+  }
+
+  function applyShortsFiltering() {
+    const enabled = CONFIG.enabledShortsFiltering;
+    const strictness = CONFIG.shortsStrictness;
+
+    const sidebarCards = getShortsSidebarCards();
+    const shelves = getShortsShelves();
+    const searchFilters = getShortsSearchFilter();
+    const navLinks = getShortsNavigationLinks();
+
+    // Always clear our previous decisions first so lowering strictness or
+    // disabling filtering restores elements that are still present in the DOM.
+    [...sidebarCards, ...shelves, ...searchFilters, ...navLinks].forEach(element => {
+      element.classList.remove(HIDDEN_CLASS);
+    });
+
+    if (enabled) {
+      if (strictness >= 1) {
+        sidebarCards.forEach(card => card.classList.add(HIDDEN_CLASS));
+      }
+
+      if (strictness >= 2 && location.pathname === "/results") {
+        shelves.forEach(shelf => shelf.classList.add(HIDDEN_CLASS));
+        searchFilters.forEach(filter => filter.classList.add(HIDDEN_CLASS));
+      }
+
+      if (strictness >= 3 && location.pathname === "/feed/subscriptions") {
+        shelves.forEach(shelf => shelf.classList.add(HIDDEN_CLASS));
+      }
+
+      if (strictness >= 4 && location.pathname === "/") {
+        shelves.forEach(shelf => shelf.classList.add(HIDDEN_CLASS));
+      }
+    }
+
+    if (CONFIG.hideShortsNavigation) {
+      navLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
+    }
+
+    debugLog("Shorts filtering evaluated", {
+      enabled,
+      strictness,
+      hideNavigation: CONFIG.hideShortsNavigation,
+      sidebarCards: sidebarCards.length,
+      shelves: shelves.length,
+      searchFilters: searchFilters.length,
+      navigationLinks: navLinks.length
+    });
+  }
+
   function median(values) {
     if (!values.length) return null;
     const sorted = [...values].sort((a, b) => a - b);
@@ -199,7 +337,10 @@
     // Livestream exclusions are independent of the Watch next performance filter.
     // This keeps current live streams hidden and honours the VOD preference on every page.
     filterFeedCards(feedCards);
+    // Reset Watch Next recommendation decisions before applying Shorts rules,
+    // otherwise the generic reset would undo Shorts sidebar hiding.
     cards.forEach(card => card.classList.remove(HIDDEN_CLASS));
+    applyShortsFiltering();
 
     const comparisonCards = cards.filter(card => {
       if (isLiveStream(card)) {
@@ -300,11 +441,17 @@
     maxAgeDays: 14,
     maxViewsPerDay: 1500,
     relativeMedianFraction: 0.15,
-    filterVods: true
+    filterVods: true,
+    enabledShortsFiltering: false,
+    shortsStrictness: 1,
+    hideShortsNavigation: false
   }, result => {
     enabledfiltering = result.enabledFiltering !== false;
     enableddebug = result.enabledDebug === true;
     applySettings(result);
+    CONFIG.enabledShortsFiltering = result.enabledShortsFiltering === true;
+    CONFIG.shortsStrictness = Math.max(1, Math.min(4, Math.round(Number(result.shortsStrictness) || 1)));
+    CONFIG.hideShortsNavigation = result.hideShortsNavigation === true;
     startObserver();
   });
 
@@ -321,7 +468,8 @@
 
     const settingKeys = [
       "useCustomRules", "minAgeHours", "maxAgeDays", "maxViewsPerDay",
-      "relativeMedianFraction", "filterVods"
+      "relativeMedianFraction", "filterVods", "enabledShortsFiltering",
+      "shortsStrictness", "hideShortsNavigation"
     ];
     if (settingKeys.some(key => changes[key])) {
       chrome.storage.local.get({
@@ -329,8 +477,16 @@
         maxAgeDays: 14,
         maxViewsPerDay: 1500,
         relativeMedianFraction: 0.15,
-        filterVods: true
-      }, applySettings);
+        filterVods: true,
+        enabledShortsFiltering: false,
+        shortsStrictness: 1,
+        hideShortsNavigation: false
+      }, settings => {
+        applySettings(settings);
+        CONFIG.enabledShortsFiltering = settings.enabledShortsFiltering === true;
+        CONFIG.shortsStrictness = Math.max(1, Math.min(4, Math.round(Number(settings.shortsStrictness) || 1)));
+        CONFIG.hideShortsNavigation = settings.hideShortsNavigation === true;
+      });
     }
 
     if (changes.enabledFiltering || settingKeys.some(key => changes[key])) {
@@ -359,6 +515,15 @@
       getCards,
       getFeedCards,
       filterFeedCards,
+      isShortsUrl,
+      hasShortsLink,
+      getShortsTitle,
+      isShortsShelf,
+      getShortsShelves,
+      getShortsSidebarCards,
+      getShortsSearchFilter,
+      getShortsNavigationLinks,
+      applyShortsFiltering,
       median,
       evaluate,
       scheduleEvaluation,

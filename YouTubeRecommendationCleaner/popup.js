@@ -15,6 +15,20 @@ const filterVods = document.getElementById("filter-vods");
 const useCustomRules = document.getElementById("use-custom-rules");
 const customRuleControls = document.getElementById("custom-rule-controls");
 const customRulesStatus = document.getElementById("custom-rules-status");
+const shortsFiltering = document.getElementById("enabled-shorts-filtering");
+const shortsFilteringStatus = document.getElementById("shorts-filtering-status");
+const shortsStrictnessControls = document.getElementById("shorts-strictness-controls");
+const shortsStrictness = document.getElementById("shorts-strictness");
+const shortsStrictnessValue = document.getElementById("shorts-strictness-value");
+const shortsStrictnessDescription = document.getElementById("shorts-strictness-description");
+const hideShortsNavigation = document.getElementById("hide-shorts-navigation");
+
+const SHORTS_LEVELS = [
+  { label: "Sidebar", description: "Remove Shorts from video-page sidebars." },
+  { label: "Search", description: "Also remove the Shorts search filter and Shorts sections from search results." },
+  { label: "Subscriptions", description: "Also remove Shorts sections from the subscriptions feed." },
+  { label: "Homepage", description: "Also remove Shorts sections from the YouTube homepage." }
+];
 
 const DEFAULTS = {
   enabledFiltering: true,
@@ -24,7 +38,10 @@ const DEFAULTS = {
   maxAgeDays: 14,
   maxViewsPerDay: 1500,
   relativeMedianFraction: 0.15,
-  filterVods: true
+  filterVods: true,
+  enabledShortsFiltering: false,
+  shortsStrictness: 1,
+  hideShortsNavigation: false
 };
 
 const MIN_AGE_GAP_HOURS = 1;
@@ -101,6 +118,22 @@ function updateCustomRulesState(value) {
   customRulesStatus.style.color = value ? "#188038" : "#5f6368";
 }
 
+function updateShortsFilteringState(enabled) {
+  shortsStrictnessControls.hidden = !enabled;
+  shortsStrictnessControls.disabled = !enabled;
+  shortsFilteringStatus.textContent = enabled
+    ? "On — Shorts filtering active"
+    : "Off — Shorts are unchanged";
+  shortsFilteringStatus.style.color = enabled ? "#188038" : "#5f6368";
+}
+
+function updateShortsStrictness() {
+  const level = Math.max(1, Math.min(4, Math.round(Number(shortsStrictness.value) || 1)));
+  const selected = SHORTS_LEVELS[level - 1];
+  shortsStrictnessValue.textContent = `${level} — ${selected.label}`;
+  shortsStrictnessDescription.textContent = selected.description;
+}
+
 function saveAgeRange() {
   const minHours = positionToHours(minAgeSlider.value);
   const maxHours = positionToHours(maxAgeSlider.value);
@@ -115,10 +148,15 @@ function loadSettings(settings) {
   toggleFiltering.checked = settings.enabledFiltering !== false;
   updateStatusDebug(settings.enabledDebug === true);
   const savedTab = ["homepage", "subscriptions"].includes(settings.selectedPopupTab) ? "livestreams" : settings.selectedPopupTab;
-  selectTab(["livestreams", "watch-next"].includes(savedTab) ? savedTab : "livestreams");
+  selectTab(["livestreams", "watch-next", "shorts"].includes(savedTab) ? savedTab : "livestreams");
   useCustomRules.checked = settings.useCustomRules === true;
   updateCustomRulesState(useCustomRules.checked);
   filterVods.checked = settings.filterVods !== false;
+  shortsFiltering.checked = settings.enabledShortsFiltering === true;
+  hideShortsNavigation.checked = settings.hideShortsNavigation === true;
+  shortsStrictness.value = Math.max(1, Math.min(4, Math.round(Number(settings.shortsStrictness) || 1)));
+  updateShortsFilteringState(shortsFiltering.checked);
+  updateShortsStrictness();
 
   const minHours = Math.round(Math.max(0, Math.min(719, Number(settings.minAgeHours))));
   const maxHours = Math.round(Math.max(minHours + MIN_AGE_GAP_HOURS, Math.min(720, Number(settings.maxAgeDays) * 24)));
@@ -153,6 +191,21 @@ useCustomRules.addEventListener("change", () => {
 
 filterVods.addEventListener("change", () => {
   chrome.storage.local.set({ filterVods: filterVods.checked });
+});
+
+shortsFiltering.addEventListener("change", () => {
+  chrome.storage.local.set({ enabledShortsFiltering: shortsFiltering.checked });
+  updateShortsFilteringState(shortsFiltering.checked);
+});
+
+shortsStrictness.addEventListener("input", () => {
+  const value = Number(shortsStrictness.value);
+  chrome.storage.local.set({ shortsStrictness: value });
+  updateShortsStrictness();
+});
+
+hideShortsNavigation.addEventListener("change", () => {
+  chrome.storage.local.set({ hideShortsNavigation: hideShortsNavigation.checked });
 });
 
 minAgeSlider.addEventListener("input", () => {

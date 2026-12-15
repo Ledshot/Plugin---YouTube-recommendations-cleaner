@@ -125,7 +125,7 @@ footer {
 #custom-rule-controls[hidden] { display: none !important; }
 
 /* YouTube page tabs */
-.tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; margin: 0 0 12px; padding: 4px; border-radius: 9px; background: #f1f3f4; }
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0 0 12px; padding: 4px; border-radius: 9px; background: #f1f3f4; }
 .tab-button { min-width: 0; padding: 8px 3px; border: 0; border-radius: 6px; color: #5f6368; background: transparent; font: 600 11px Arial, sans-serif; cursor: pointer; }
 .tab-button.active { color: #202124; background: #fff; box-shadow: 0 1px 3px #0000001a; }
 .tab-button:focus-visible { outline: 2px solid #1a73e8; outline-offset: 1px; }
@@ -189,4 +189,20 @@ footer {
   #status-filtering,
   .status-debug,
   #custom-rules-status { color: #81c995 !important; }
+}
+
+
+/* Shorts filtering controls */
+.shorts-settings {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.shorts-settings[hidden] { display: none !important; }
+.shorts-settings:disabled { opacity: .48; }
+.shorts-navigation-toggle { margin-top: 8px; }
+#shorts-strictness { accent-color: #1a73e8; }
+@media (prefers-color-scheme: dark) {
+  #shorts-strictness { accent-color: #8ab4f8; }
 }
