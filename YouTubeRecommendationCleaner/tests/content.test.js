@@ -230,6 +230,32 @@ describe("Shorts filtering", () => {
     expect(api.isShortsShelf(addShortsShelf())).toBe(true);
   });
 
+  it("detects the current YouTube grid Shorts shelf host", () => {
+    const shelf = document.createElement("ytd-item-section-renderer");
+    shelf.className = "ytGridShelfViewModelHost ytd-item-section-renderer grid-shelf-with-top-margin ytGridShelfViewModelHostHasBottomButton";
+    const link = document.createElement("a");
+    link.href = "/shorts/example";
+    shelf.append(link);
+    document.body.append(shelf);
+
+    expect(api.getShortsShelves()).toContain(shelf);
+  });
+
+  it("detects the Shorts search chip through its ytChipShapeText label", () => {
+    window.history.pushState({}, "", "/results?search_query=test");
+    const chip = document.createElement("yt-chip-cloud-chip-renderer");
+    const label = document.createElement("div");
+    label.className = "ytChipShapeText";
+    label.textContent = "Shorts";
+    chip.append(label);
+    const chips = document.createElement("div");
+    chips.id = "chips";
+    chips.append(chip);
+    document.body.append(chips);
+
+    expect(api.getShortsSearchFilter()).toEqual([chip]);
+  });
+
   it("hides Shorts in the watch sidebar at strictness level one", () => {
     const card = addShortsSidebarCard();
     api.CONFIG.enabledShortsFiltering = true;
