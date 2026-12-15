@@ -114,7 +114,7 @@ function updateCustomRulesState(value) {
   customRuleControls.disabled = !value;
   customRulesStatus.textContent = value
     ? "Using your saved custom rules"
-    : "Using defaults: 1h–14d, 1,500 views/day, 15%, hide VODs";
+    : "Using defaults: 1h–14d, 1,500 views/day, 15%";
   customRulesStatus.style.color = value ? "#188038" : "#5f6368";
 }
 
