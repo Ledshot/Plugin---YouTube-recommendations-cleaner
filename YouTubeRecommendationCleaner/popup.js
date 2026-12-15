@@ -115,7 +115,7 @@ function loadSettings(settings) {
   toggleFiltering.checked = settings.enabledFiltering !== false;
   updateStatusDebug(settings.enabledDebug === true);
   const savedTab = ["homepage", "subscriptions"].includes(settings.selectedPopupTab) ? "livestreams" : settings.selectedPopupTab;
-  selectTab(["livestreams", "watch-next"].includes(savedTab) ? savedTab : "livestreams");
+  selectTab(["livestreams", "watch-next", "shorts"].includes(savedTab) ? savedTab : "livestreams");
   useCustomRules.checked = settings.useCustomRules === true;
   updateCustomRulesState(useCustomRules.checked);
   filterVods.checked = settings.filterVods !== false;
