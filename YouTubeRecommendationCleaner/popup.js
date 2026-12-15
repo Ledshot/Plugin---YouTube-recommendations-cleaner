@@ -12,6 +12,11 @@ const maxViewsInput = document.getElementById("max-views-per-day");
 const relativeSlider = document.getElementById("relative-threshold");
 const relativeValue = document.getElementById("relative-value");
 const filterVods = document.getElementById("filter-vods");
+const livestreamPolicy = document.getElementById("livestream-policy");
+const livestreamPolicyValue = document.getElementById("livestream-policy-value");
+const livestreamPolicyDescription = document.getElementById("livestream-policy-description");
+const whitelistList = document.getElementById("livestream-whitelist");
+const whitelistCount = document.getElementById("whitelist-count");
 const useCustomRules = document.getElementById("use-custom-rules");
 const customRuleControls = document.getElementById("custom-rule-controls");
 const customRulesStatus = document.getElementById("custom-rules-status");
@@ -22,6 +27,13 @@ const shortsStrictness = document.getElementById("shorts-strictness");
 const shortsStrictnessValue = document.getElementById("shorts-strictness-value");
 const shortsStrictnessDescription = document.getElementById("shorts-strictness-description");
 const hideShortsNavigation = document.getElementById("hide-shorts-navigation");
+
+const LIVESTREAM_LEVELS = [
+  { label: "Block all", description: "Hide all current livestreams in the Homepage and Subscriptions feed." },
+  { label: "Subscribed", description: "Allow current livestreams from channels shown in your YouTube subscriptions list." },
+  { label: "Whitelist", description: "Allow current livestreams only from channels you have explicitly whitelisted." },
+  { label: "Allow all", description: "Show current livestreams from every channel." }
+];
 
 const SHORTS_LEVELS = [
   { label: "Sidebar", description: "Remove Shorts from video-page sidebars." },
@@ -118,6 +130,46 @@ function updateCustomRulesState(value) {
   customRulesStatus.style.color = value ? "#188038" : "#5f6368";
 }
 
+function updateLivestreamPolicy() {
+  const level = Math.max(1, Math.min(4, Math.round(Number(livestreamPolicy.value) || 1)));
+  const selected = LIVESTREAM_LEVELS[level - 1];
+  livestreamPolicyValue.textContent = `${level} — ${selected.label}`;
+  livestreamPolicyDescription.textContent = selected.description;
+}
+
+function renderWhitelist(entries) {
+  const channels = Array.isArray(entries) ? entries : [];
+  whitelistCount.textContent = `${channels.length} ${channels.length === 1 ? "channel" : "channels"}`;
+  whitelistList.replaceChildren();
+  if (!channels.length) {
+    const empty = document.createElement("li");
+    empty.className = "whitelist-empty";
+    empty.textContent = "No channels whitelisted yet.";
+    whitelistList.append(empty);
+    return;
+  }
+
+  channels.forEach(channel => {
+    const item = document.createElement("li");
+    item.className = "whitelist-item";
+    const name = document.createElement("span");
+    name.textContent = channel.channelName || channel.channelId;
+    name.title = channel.channelId;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "whitelist-remove";
+    remove.textContent = "Remove";
+    remove.setAttribute("aria-label", `Remove ${name.textContent} from whitelist`);
+    remove.addEventListener("click", () => {
+      const updated = channels.filter(entry => entry.channelId !== channel.channelId);
+      chrome.storage.local.set({ livestreamWhitelist: updated });
+      renderWhitelist(updated);
+    });
+    item.append(name, remove);
+    whitelistList.append(item);
+  });
+}
+
 function updateShortsFilteringState(enabled) {
   shortsStrictnessControls.hidden = !enabled;
   shortsStrictnessControls.disabled = !enabled;
@@ -151,7 +203,7 @@ function loadSettings(settings) {
   selectTab(["livestreams", "watch-next", "shorts"].includes(savedTab) ? savedTab : "livestreams");
   useCustomRules.checked = settings.useCustomRules === true;
   updateCustomRulesState(useCustomRules.checked);
-  filterVods.checked = settings.filterVods !== false;
+  filterVods.checked = settings.filterVods !== false;\n  livestreamPolicy.value = Math.max(1, Math.min(4, Math.round(Number(settings.livestreamPolicy) || 1)));\n  updateLivestreamPolicy();\n  renderWhitelist(settings.livestreamWhitelist);
   shortsFiltering.checked = settings.enabledShortsFiltering === true;
   hideShortsNavigation.checked = settings.hideShortsNavigation === true;
   shortsStrictness.value = Math.max(1, Math.min(4, Math.round(Number(settings.shortsStrictness) || 1)));
@@ -189,7 +241,7 @@ useCustomRules.addEventListener("change", () => {
   updateCustomRulesState(useCustomRules.checked);
 });
 
-filterVods.addEventListener("change", () => {
+livestreamPolicy.addEventListener("input", () => {\n  const value = Number(livestreamPolicy.value);\n  chrome.storage.local.set({ livestreamPolicy: value });\n  updateLivestreamPolicy();\n});\n\nfilterVods.addEventListener("change", () => {
   chrome.storage.local.set({ filterVods: filterVods.checked });
 });
 
