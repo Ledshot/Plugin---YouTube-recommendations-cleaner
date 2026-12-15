@@ -16,7 +16,7 @@
     sidebarSelector: "ytd-item-section-renderer.ytd-watch-next-secondary-results-renderer",
     cardSelector: "yt-lockup-view-model",
     feedCardSelector: "ytd-rich-item-renderer, ytd-video-renderer, yt-lockup-view-model",
-    shortsShelfSelector: "ytd-reel-shelf-renderer, ytd-rich-shelf-renderer, ytd-rich-section-renderer",
+    shortsShelfSelector: "ytd-reel-shelf-renderer, ytd-rich-shelf-renderer, ytd-rich-section-renderer, ytd-item-section-renderer.ytGridShelfViewModelHost, .ytGridShelfViewModelHost",
     shortsCardSelector: "yt-lockup-view-model, ytd-compact-video-renderer, ytd-video-renderer",
     ...DEFAULT_RULES
   };
@@ -204,12 +204,15 @@
 
   function isShortsShelf(element) {
     const title = getShortsTitle(element);
+    const isKnownShortsShelf = element.matches(
+      "ytd-reel-shelf-renderer, .ytGridShelfViewModelHost"
+    );
     return title === "shorts" || title.startsWith("shorts ") ||
-      (element.matches("ytd-reel-shelf-renderer") && hasShortsLink(element));
+      (isKnownShortsShelf && hasShortsLink(element));
   }
 
   function getShortsShelves() {
-    return [...document.querySelectorAll(CONFIG.shortsShelfSelector)]
+    return [...new Set(document.querySelectorAll(CONFIG.shortsShelfSelector))]
       .filter(isShortsShelf)
       .filter(element => !element.closest(CONFIG.sidebarSelector));
   }
@@ -223,12 +226,23 @@
 
   function getShortsSearchFilter() {
     if (location.pathname !== "/results") return [];
-    return [...document.querySelectorAll(
-      "yt-chip-cloud-chip-renderer, yt-chip-cloud-chip-renderer a, ytd-search-filter-renderer"
-    )].filter(element => {
-      const text = (element.innerText || element.textContent || "").trim().toLowerCase();
-      return text === "shorts" || text === "shorts filter";
-    });
+
+    // Current YouTube search chips expose their visible label in
+    // .ytChipShapeText rather than reliably on the chip host itself.
+    const labels = [...document.querySelectorAll(
+      "#chips .ytChipShapeText, yt-chip-cloud-chip-renderer .ytChipShapeText"
+    )];
+
+    const chips = labels
+      .filter(label => (label.textContent || "").trim().toLowerCase() === "shorts")
+      .map(label => label.closest("yt-chip-cloud-chip-renderer"))
+      .filter(Boolean);
+
+    // Retain compatibility with older YouTube filter-chip markup.
+    const legacy = [...document.querySelectorAll("ytd-search-filter-renderer")]
+      .filter(element => (element.textContent || "").trim().toLowerCase() === "shorts");
+
+    return [...new Set([...chips, ...legacy])];
   }
 
   function getShortsNavigationLinks() {
