@@ -1,0 +1,48 @@
+name: Validate PR version label
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - ready_for_review
+      - edited
+      - labeled
+      - unlabeled
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  validate-version-label:
+    name: Validate version label
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require exactly one version label
+        env:
+          PR_LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+        run: |
+          node <<'NODE'
+          const labels = JSON.parse(process.env.PR_LABELS || '[]');
+          const allowed = ['version:major', 'version:minor', 'version:patch'];
+          const selected = labels.filter(label => allowed.includes(label));
+
+          if (selected.length === 1) {
+            console.log(`Valid version label: ${selected[0]}`);
+            process.exit(0);
+          }
+
+          if (selected.length === 0) {
+            console.error('This PR must have exactly one version label:');
+            console.error(allowed.map(label => `  - ${label}`).join('\n'));
+          } else {
+            console.error(`This PR has multiple version labels: ${selected.join(', ')}`);
+            console.error('Remove all but one of: ' + allowed.join(', '));
+          }
+
+          process.exit(1);
+          NODE
