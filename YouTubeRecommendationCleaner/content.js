@@ -70,12 +70,12 @@
     if (!link) return null;
     const href = link.getAttribute("href") || "";
     const url = new URL(href, location.origin);
-    const path = url.pathname.replace(/\\/$/, "");
+    const path = url.pathname.replace(/\/$/, "");
     const channelId = link.getAttribute("data-channel-external-id") ||
       link.closest("[data-channel-external-id]")?.getAttribute("data-channel-external-id") ||
       link.getAttribute("data-ytid") ||
       link.closest("[data-ytid]")?.getAttribute("data-ytid") ||
-      path.match(/^\\/channel\\/(UC[\\w-]+)/)?.[1] ||
+      path.match(/^\/channel\/(UC[\w-]+)/)?.[1] ||
       (path.startsWith("/@") ? path : null);
     if (!channelId) return null;
     const channelName = (link.textContent || link.getAttribute("aria-label") || "").trim();
@@ -86,7 +86,7 @@
     const links = [...card.querySelectorAll('a[href]')];
     const channelLink = links.find(link => {
       const href = link.getAttribute("href") || "";
-      return /^\\/(?:channel\\/UC[\\w-]+|@[\\w.-]+)/.test(new URL(href, location.origin).pathname);
+      return /^\/(?:channel\/UC[\w-]+|@[\w.-]+)/.test(new URL(href, location.origin).pathname);
     });
     return getChannelIdentity(channelLink);
   }
