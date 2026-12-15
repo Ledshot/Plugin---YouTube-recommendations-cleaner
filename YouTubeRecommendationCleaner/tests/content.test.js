@@ -312,6 +312,24 @@ describe("Shorts filtering", () => {
     expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(false);
   });
 
+  it("detects the Shorts entry in the main guide menu by its visible label", () => {
+    const items = document.createElement("div");
+    items.id = "items";
+    const entry = document.createElement("ytd-guide-entry-renderer");
+    const endpoint = document.createElement("div");
+    endpoint.id = "endpoint";
+    const paperItem = document.createElement("tp-yt-paper-item");
+    const label = document.createElement("yt-formatted-string");
+    label.textContent = "Shorts";
+    paperItem.append(label);
+    endpoint.append(paperItem);
+    entry.append(endpoint);
+    items.append(entry);
+    document.body.append(items);
+
+    expect(api.getShortsNavigationLinks()).toEqual([entry]);
+  });
+
   it("hides the Shorts navigation independently of filtering", () => {
     const entry = document.createElement("ytd-guide-entry-renderer");
     const link = document.createElement("a");
