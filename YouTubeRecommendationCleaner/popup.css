@@ -190,3 +190,19 @@ footer {
   .status-debug,
   #custom-rules-status { color: #81c995 !important; }
 }
+
+
+/* Shorts filtering controls */
+.shorts-settings {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.shorts-settings[hidden] { display: none !important; }
+.shorts-settings:disabled { opacity: .48; }
+.shorts-navigation-toggle { margin-top: 8px; }
+#shorts-strictness { accent-color: #1a73e8; }
+@media (prefers-color-scheme: dark) {
+  #shorts-strictness { accent-color: #8ab4f8; }
+}
