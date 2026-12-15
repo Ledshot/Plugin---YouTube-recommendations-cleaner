@@ -201,6 +201,119 @@ describe("settings", () => {
   });
 });
 
+describe("Shorts filtering", () => {
+  function addShortsSidebarCard() {
+    const sidebar = document.createElement("ytd-item-section-renderer");
+    sidebar.className = "ytd-watch-next-secondary-results-renderer";
+    const card = document.createElement("yt-lockup-view-model");
+    const link = document.createElement("a");
+    link.href = "/shorts/example";
+    card.append(link);
+    sidebar.append(card);
+    document.body.append(sidebar);
+    return card;
+  }
+
+  function addShortsShelf() {
+    const shelf = document.createElement("ytd-rich-section-renderer");
+    const title = document.createElement("h2");
+    title.id = "title";
+    title.textContent = "Shorts";
+    shelf.append(title);
+    document.body.append(shelf);
+    return shelf;
+  }
+
+  it("identifies Shorts URLs and shelves", () => {
+    expect(api.isShortsUrl("/shorts/example")).toBe(true);
+    expect(api.isShortsUrl("/watch?v=example")).toBe(false);
+    expect(api.isShortsShelf(addShortsShelf())).toBe(true);
+  });
+
+  it("hides Shorts in the watch sidebar at strictness level one", () => {
+    const card = addShortsSidebarCard();
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsStrictness = 1;
+
+    api.applyShortsFiltering();
+
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+
+  it("hides Shorts search shelves and the Shorts filter chip at level two", () => {
+    window.history.pushState({}, "", "/results?search_query=test");
+    const shelf = addShortsShelf();
+    const chip = document.createElement("yt-chip-cloud-chip-renderer");
+    chip.textContent = "Shorts";
+    document.body.append(chip);
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsStrictness = 2;
+
+    api.applyShortsFiltering();
+
+    expect(shelf.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(chip.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+
+  it("hides Shorts shelves on subscriptions at level three", () => {
+    window.history.pushState({}, "", "/feed/subscriptions");
+    const shelf = addShortsShelf();
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsStrictness = 3;
+
+    api.applyShortsFiltering();
+
+    expect(shelf.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+
+  it("hides Shorts shelves on the homepage only at level four", () => {
+    window.history.pushState({}, "", "/");
+    const shelf = addShortsShelf();
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsStrictness = 4;
+
+    api.applyShortsFiltering();
+
+    expect(shelf.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+
+  it("leaves Shorts visible when filtering is disabled", () => {
+    const card = addShortsSidebarCard();
+    api.CONFIG.enabledShortsFiltering = false;
+
+    api.applyShortsFiltering();
+
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+
+  it("hides the Shorts navigation independently of filtering", () => {
+    const entry = document.createElement("ytd-guide-entry-renderer");
+    const link = document.createElement("a");
+    link.href = "/shorts";
+    entry.append(link);
+    document.body.append(entry);
+    api.CONFIG.enabledShortsFiltering = false;
+    api.CONFIG.hideShortsNavigation = true;
+
+    api.applyShortsFiltering();
+
+    expect(entry.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+
+  it("restores previously hidden Shorts when strictness is reduced", () => {
+    window.history.pushState({}, "", "/");
+    const shelf = addShortsShelf();
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsStrictness = 4;
+    api.applyShortsFiltering();
+    api.CONFIG.shortsStrictness = 1;
+
+    api.applyShortsFiltering();
+
+    expect(shelf.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+});
+
 describe("diagnostics and scheduling", () => {
   it("only writes debug output when debug logging is enabled", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
