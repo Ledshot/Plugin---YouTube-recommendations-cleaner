@@ -7,7 +7,8 @@ async function loadContentScript() {
   globalThis.chrome = {
     storage: {
       local: {
-        get: vi.fn((defaults, callback) => callback({ ...defaults })),\n        set: vi.fn()
+        get: vi.fn((defaults, callback) => callback({ ...defaults })),
+        set: vi.fn()
       },
       onChanged: {
         addListener: vi.fn()
