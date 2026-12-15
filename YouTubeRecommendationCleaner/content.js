@@ -451,7 +451,10 @@
         maxAgeDays: 14,
         maxViewsPerDay: 1500,
         relativeMedianFraction: 0.15,
-        filterVods: true
+        filterVods: true,
+        enabledShortsFiltering: false,
+        shortsStrictness: 1,
+        hideShortsNavigation: false
       }, settings => {
         applySettings(settings);
         CONFIG.enabledShortsFiltering = settings.enabledShortsFiltering === true;
