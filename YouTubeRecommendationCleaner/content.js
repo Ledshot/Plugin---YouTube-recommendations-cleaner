@@ -51,6 +51,8 @@
     // VOD filtering is a standalone preference shared by the Homepage,
     // Subscriptions feed, and Watch next. It is not part of custom performance rules.
     CONFIG.filterVods = settings.filterVods !== false;
+    CONFIG.livestreamPolicy = Math.max(1, Math.min(4, Math.round(Number(settings.livestreamPolicy) || 1)));
+    CONFIG.livestreamWhitelist = normaliseWhitelist(settings.livestreamWhitelist);
   }
 
   function normaliseWhitelist(entries) {
@@ -278,9 +280,9 @@
     cards.forEach(card => {
       card.classList.remove(HIDDEN_CLASS);
 
-      if (isLiveStream(card)) {
+      if (isLiveStream(card) && !isLivestreamAllowed(card)) {
         card.classList.add(HIDDEN_CLASS);
-        debugLog("Hid current livestream from feed");
+        debugLog("Hid current livestream from feed", getCardChannel(card));
       } else if (CONFIG.filterVods && isVod(card)) {
         card.classList.add(HIDDEN_CLASS);
         debugLog("Hid past livestream VOD from feed");
@@ -444,7 +446,7 @@
     });
 
     // Livestream exclusions are independent of the Watch next performance filter.
-    // This keeps current live streams hidden and honours the VOD preference on every page.
+    // Feed livestreams follow the policy; VOD visibility remains a separate preference.
     filterFeedCards(feedCards);
     // Reset Watch Next recommendation decisions before applying Shorts rules,
     // otherwise the generic reset would undo Shorts sidebar hiding.
@@ -563,6 +565,7 @@
     CONFIG.enabledShortsFiltering = result.enabledShortsFiltering === true;
     CONFIG.shortsStrictness = Math.max(1, Math.min(4, Math.round(Number(result.shortsStrictness) || 1)));
     CONFIG.hideShortsNavigation = result.hideShortsNavigation === true;
+    installChannelContextMenu();
     startObserver();
   });
 
@@ -580,7 +583,7 @@
     const settingKeys = [
       "useCustomRules", "minAgeHours", "maxAgeDays", "maxViewsPerDay",
       "relativeMedianFraction", "filterVods", "enabledShortsFiltering",
-      "shortsStrictness", "hideShortsNavigation"
+      "shortsStrictness", "hideShortsNavigation", "livestreamPolicy", "livestreamWhitelist"
     ];
     if (settingKeys.some(key => changes[key])) {
       chrome.storage.local.get({
@@ -591,7 +594,9 @@
         filterVods: true,
         enabledShortsFiltering: false,
         shortsStrictness: 1,
-        hideShortsNavigation: false
+        hideShortsNavigation: false,
+        livestreamPolicy: 1,
+        livestreamWhitelist: []
       }, settings => {
         applySettings(settings);
         CONFIG.enabledShortsFiltering = settings.enabledShortsFiltering === true;
