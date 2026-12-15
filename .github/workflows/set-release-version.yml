@@ -43,7 +43,7 @@ jobs:
 
           const manifestPath = 'YouTubeRecommendationCleaner/manifest.json';
           const popupPath = 'YouTubeRecommendationCleaner/popup.html';
-          const readmePath = 'YouTubeRecommendationCleaner/README.md';
+          const readmePath = 'README.md';
 
           const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
           const current = manifest.version;
