@@ -327,8 +327,10 @@
     // Livestream exclusions are independent of the Watch next performance filter.
     // This keeps current live streams hidden and honours the VOD preference on every page.
     filterFeedCards(feedCards);
-    applyShortsFiltering();
+    // Reset Watch Next recommendation decisions before applying Shorts rules,
+    // otherwise the generic reset would undo Shorts sidebar hiding.
     cards.forEach(card => card.classList.remove(HIDDEN_CLASS));
+    applyShortsFiltering();
 
     const comparisonCards = cards.filter(card => {
       if (isLiveStream(card)) {
