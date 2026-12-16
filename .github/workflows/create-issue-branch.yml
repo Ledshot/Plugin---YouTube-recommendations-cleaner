@@ -31,7 +31,7 @@ jobs:
               return;
             }
 
-            const lines = body.split(/\\r?\\n/).map(line => line.trim());
+            const lines = body.split(/\r?\n/).map(line => line.trim());
             const branchLines = lines.filter(line => line.startsWith('/branch'));
             const nameLines = lines.filter(line => line.startsWith('/name'));
 
@@ -62,17 +62,17 @@ jobs:
                 'Use one /branch command and optionally one /name command:',
                 '/branch feature',
                 '/name improve-livestream-filtering'
-              ].join('\\n'));
+              ].join('\n'));
               return;
             }
 
-            const branchMatch = /^\\/branch\\s+(feature|bug|task)$/i.exec(branchLines[0]);
+            const branchMatch = /^\/branch\s+(feature|bug|task)$/i.exec(branchLines[0]);
             if (!branchMatch) {
               await reply('Invalid branch type. Use /branch feature, /branch bug, or /branch task.');
               return;
             }
 
-            if (nameLines.length === 1 && !/^\\/name\\s+\\S/.test(nameLines[0])) {
+            if (nameLines.length === 1 && !/^\/name\s+\S/.test(nameLines[0])) {
               await reply('The /name command needs a name. For example: /name improve-livestream-filtering.');
               return;
             }
@@ -83,18 +83,18 @@ jobs:
             }
 
             const requestedName = nameLines.length === 1
-              ? nameLines[0].replace(/^\\/name\\s+/i, '').trim()
+              ? nameLines[0].replace(/^\/name\s+/i, '').trim()
               : issue.title;
 
             // Build a safe, lowercase kebab-case slug. The issue number always
             // comes from GitHub and is never accepted from the comment.
             const slugify = value => value
               .normalize('NFKD')
-              .replace(/[\\u0300-\\u036f]/g, '')
+              .replace(/[\u0300-\u036f]/g, '')
               .toLowerCase()
               .replace(/[^a-z0-9]+/g, '-')
               .replace(/^-+|-+$/g, '')
-              .replace(/^\\d{1,4}-/, '')
+              .replace(/^\d{1,4}-/, '')
               .slice(0, 80)
               .replace(/-+$/g, '');
 
@@ -132,7 +132,7 @@ jobs:
                 '[' + branchName + '](' + branchUrl + ')',
                 '',
                 'Created from the latest ' + defaultBranch + ' branch.'
-              ].join('\\n'));
+              ].join('\n'));
             } catch (error) {
               if (error.status === 422) {
                 await reply('The branch ' + branchName + ' already exists. I have not changed or overwritten it.');
