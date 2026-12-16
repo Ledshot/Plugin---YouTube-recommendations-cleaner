@@ -1,0 +1,144 @@
+name: Create issue branch
+
+on:
+  issue_comment:
+    types:
+      - created
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  create-branch:
+    name: Create branch from issue comment
+    if: github.event.issue.pull_request == null
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create the requested branch
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const issue = context.payload.issue;
+            const comment = context.payload.comment;
+            const body = comment.body || '';
+
+            // Only repository owners, members, and collaborators can create branches.
+            const trustedAssociations = ['OWNER', 'MEMBER', 'COLLABORATOR'];
+            if (!trustedAssociations.includes(comment.author_association)) {
+              core.info('Ignoring branch command from a non-collaborator.');
+              return;
+            }
+
+            const lines = body.split(/\\r?\\n/).map(line => line.trim());
+            const branchLines = lines.filter(line => line.startsWith('/branch'));
+            const nameLines = lines.filter(line => line.startsWith('/name'));
+
+            // Ordinary issue comments should not trigger this workflow.
+            if (branchLines.length === 0) {
+              core.info('No /branch command found.');
+              return;
+            }
+
+            const reply = async message => {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: issue.number,
+                body: message
+              });
+            };
+
+            if (issue.state !== 'open') {
+              await reply('Branches can only be created from open issues.');
+              return;
+            }
+
+            if (branchLines.length !== 1 || nameLines.length > 1) {
+              await reply([
+                'I could not understand that branch request.',
+                '',
+                'Use one /branch command and optionally one /name command:',
+                '/branch feature',
+                '/name improve-livestream-filtering'
+              ].join('\\n'));
+              return;
+            }
+
+            const branchMatch = /^\\/branch\\s+(feature|bug|task)$/i.exec(branchLines[0]);
+            if (!branchMatch) {
+              await reply('Invalid branch type. Use /branch feature, /branch bug, or /branch task.');
+              return;
+            }
+
+            if (nameLines.length === 1 && !/^\\/name\\s+\\S/.test(nameLines[0])) {
+              await reply('The /name command needs a name. For example: /name improve-livestream-filtering.');
+              return;
+            }
+
+            if (issue.number > 9999) {
+              await reply('This workflow supports issue numbers up to 9999 so branch numbers remain four digits.');
+              return;
+            }
+
+            const requestedName = nameLines.length === 1
+              ? nameLines[0].replace(/^\\/name\\s+/i, '').trim()
+              : issue.title;
+
+            // Build a safe, lowercase kebab-case slug. The issue number always
+            // comes from GitHub and is never accepted from the comment.
+            const slugify = value => value
+              .normalize('NFKD')
+              .replace(/[\\u0300-\\u036f]/g, '')
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, '-')
+              .replace(/^-+|-+$/g, '')
+              .replace(/^\\d{1,4}-/, '')
+              .slice(0, 80)
+              .replace(/-+$/g, '');
+
+            const slug = slugify(requestedName) || slugify(issue.title);
+            if (!slug) {
+              await reply('I could not create a usable branch name from the issue title or /name value.');
+              return;
+            }
+
+            const paddedIssueNumber = String(issue.number).padStart(4, '0');
+            const branchName = branchMatch[1].toLowerCase() + '/' + paddedIssueNumber + '-' + slug;
+
+            try {
+              // Always branch from the latest commit on the repository's default branch.
+              const repository = await github.rest.repos.get({ owner, repo });
+              const defaultBranch = repository.data.default_branch;
+              const base = await github.rest.repos.getBranch({
+                owner,
+                repo,
+                branch: defaultBranch
+              });
+
+              await github.rest.git.createRef({
+                owner,
+                repo,
+                ref: 'refs/heads/' + branchName,
+                sha: base.data.commit.sha
+              });
+
+              const branchUrl = 'https://github.com/' + owner + '/' + repo + '/tree/' +
+                encodeURIComponent(branchName).replace(/%2F/g, '/');
+              await reply([
+                'Successfully created the issue branch:',
+                '',
+                '[' + branchName + '](' + branchUrl + ')',
+                '',
+                'Created from the latest ' + defaultBranch + ' branch.'
+              ].join('\\n'));
+            } catch (error) {
+              if (error.status === 422) {
+                await reply('The branch ' + branchName + ' already exists. I have not changed or overwritten it.');
+                return;
+              }
+
+              core.setFailed('Failed to create branch: ' + error.message);
+              await reply('I could not create the branch because GitHub returned an error. Check the Actions run for details.');
+            }
