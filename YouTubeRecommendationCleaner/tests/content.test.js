@@ -353,6 +353,7 @@ describe("Shorts filtering", () => {
   it("detects reel shelves rendered inside the watch sidebar", () => {
     const sidebar = document.createElement("ytd-item-section-renderer");
     sidebar.className = "ytd-watch-next-secondary-results-renderer";
+    const container = document.createElement("ytd-item-section-renderer");
     const shelf = document.createElement("ytd-reel-shelf-renderer");
     const title = document.createElement("h2");
     title.id = "title";
@@ -362,16 +363,18 @@ describe("Shorts filtering", () => {
     link.href = "/shorts/example";
     short.append(link);
     shelf.append(title, short);
-    sidebar.append(shelf);
+    container.append(shelf);
+    sidebar.append(container);
     document.body.append(sidebar);
 
-    expect(api.getShortsSidebarShelves()).toEqual([shelf]);
+    expect(api.getShortsSidebarShelves()).toEqual([container]);
     expect(api.getShortsShelves()).not.toContain(shelf);
   });
 
   it("hides a reel shelf in the watch sidebar at strictness level one", () => {
     const sidebar = document.createElement("ytd-item-section-renderer");
     sidebar.className = "ytd-watch-next-secondary-results-renderer";
+    const container = document.createElement("ytd-item-section-renderer");
     const shelf = document.createElement("ytd-reel-shelf-renderer");
     const title = document.createElement("h2");
     title.id = "title";
@@ -381,14 +384,43 @@ describe("Shorts filtering", () => {
     link.href = "/shorts/example";
     short.append(link);
     shelf.append(title, short);
-    sidebar.append(shelf);
+    container.append(shelf);
+    sidebar.append(container);
     document.body.append(sidebar);
     api.CONFIG.enabledShortsFiltering = true;
     api.CONFIG.shortsStrictness = 1;
 
     api.applyShortsFiltering();
 
-    expect(shelf.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(container.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(sidebar.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+
+  it("restores the outer sidebar section when Shorts filtering is disabled", () => {
+    const sidebar = document.createElement("ytd-item-section-renderer");
+    sidebar.className = "ytd-watch-next-secondary-results-renderer";
+    const container = document.createElement("ytd-item-section-renderer");
+    const shelf = document.createElement("ytd-reel-shelf-renderer");
+    const title = document.createElement("h2");
+    title.id = "title";
+    title.textContent = "Shorts";
+    const short = document.createElement("ytm-shorts-lockup-view-model-v2");
+    const link = document.createElement("a");
+    link.href = "/shorts/example";
+    short.append(link);
+    shelf.append(title, short);
+    container.append(shelf);
+    sidebar.append(container);
+    document.body.append(sidebar);
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsStrictness = 1;
+    api.applyShortsFiltering();
+
+    api.CONFIG.enabledShortsFiltering = false;
+    api.applyShortsFiltering();
+
+    expect(container.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+    expect(sidebar.classList.contains(api.HIDDEN_CLASS)).toBe(false);
   });
 
   it("hides Shorts search shelves and the Shorts filter chip at level two", () => {
