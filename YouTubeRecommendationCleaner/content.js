@@ -9,6 +9,7 @@
     filterVods: true,
     livestreamPolicy: 1,
     livestreamWhitelist: [],
+    channelWhitelist: [],
     enabledShortsFiltering: false,
     shortsStrictness: 1,
     hideShortsNavigation: false
@@ -52,7 +53,9 @@
     // Subscriptions feed, and Watch next. It is not part of custom performance rules.
     CONFIG.filterVods = settings.filterVods !== false;
     CONFIG.livestreamPolicy = Math.max(1, Math.min(4, Math.round(Number(settings.livestreamPolicy) || 1)));
-    CONFIG.livestreamWhitelist = normaliseWhitelist(settings.livestreamWhitelist);
+    const legacyWhitelist = Array.isArray(settings.livestreamWhitelist) ? settings.livestreamWhitelist : [];
+    CONFIG.channelWhitelist = normaliseWhitelist(Array.isArray(settings.channelWhitelist) ? settings.channelWhitelist : legacyWhitelist);
+    CONFIG.livestreamWhitelist = CONFIG.channelWhitelist;
   }
 
   function normaliseWhitelist(entries) {
@@ -61,7 +64,7 @@
     entries.forEach(entry => {
       const channelId = String(entry?.channelId || "").trim();
       const channelName = String(entry?.channelName || "").trim();
-      if (channelId && channelName && !unique.has(channelId)) unique.set(channelId, { channelId, channelName });
+      if (channelId && channelName && !unique.has(channelId)) unique.set(channelId, { channelId, channelName, shorts: entry.shorts !== false, livestreams: entry.livestreams !== false });
     });
     return [...unique.values()];
   }
@@ -107,18 +110,22 @@
     const channel = getCardChannel(card);
     if (!channel) return false;
     if (policy === 2) return getSubscribedChannelIds().has(channel.channelId);
-    return CONFIG.livestreamWhitelist.some(entry => entry.channelId === channel.channelId);
+    return CONFIG.channelWhitelist.some(entry => entry.channelId === channel.channelId && entry.livestreams);
   }
 
   function addWhitelistedChannel(channel) {
     if (!channel?.channelId || !channel?.channelName) return false;
-    if (CONFIG.livestreamWhitelist.some(entry => entry.channelId === channel.channelId)) return false;
-    CONFIG.livestreamWhitelist = [...CONFIG.livestreamWhitelist, {
-      channelId: channel.channelId,
-      channelName: channel.channelName
-    }];
-    chrome.storage.local.set({ livestreamWhitelist: CONFIG.livestreamWhitelist });
+    const existing = CONFIG.channelWhitelist.find(entry => entry.channelId === channel.channelId);
+    if (existing?.shorts && existing?.livestreams) return false;
+    const entry = existing ? { ...existing, shorts: true, livestreams: true } : { channelId: channel.channelId, channelName: channel.channelName, shorts: true, livestreams: true };
+    CONFIG.channelWhitelist = [...CONFIG.channelWhitelist.filter(item => item.channelId !== channel.channelId), entry];
+    CONFIG.livestreamWhitelist = CONFIG.channelWhitelist;
+    chrome.storage.local.set({ channelWhitelist: CONFIG.channelWhitelist });
     return true;
+  }
+  function isShortsChannelAllowed(card) {
+    const channel = getCardChannel(card);
+    return !!channel && CONFIG.channelWhitelist.some(entry => entry.channelId === channel.channelId && entry.shorts);
   }
 
   function installChannelContextMenu() {
@@ -153,8 +160,8 @@
       }
       event.preventDefault();
       menu._channel = channel;
-      menu.textContent = CONFIG.livestreamWhitelist.some(entry => entry.channelId === channel.channelId)
-        ? "Already whitelisted" : "Whitelist channel";
+      menu.textContent = CONFIG.channelWhitelist.some(entry => entry.channelId === channel.channelId && entry.shorts && entry.livestreams)
+        ? "Already whitelisted" : "Whitelist channel for Shorts & Livestreams";
       menu.style.left = `${Math.min(event.clientX, window.innerWidth - 190)}px`;
       menu.style.top = `${Math.min(event.clientY, window.innerHeight - 45)}px`;
       menu.style.display = "block";
@@ -394,20 +401,29 @@
 
     if (enabled) {
       if (strictness >= 1) {
-        sidebarCards.forEach(card => card.classList.add(HIDDEN_CLASS));
+        sidebarCards.forEach(card => { if (!isShortsChannelAllowed(card)) card.classList.add(HIDDEN_CLASS); });
       }
 
       if (strictness >= 2 && location.pathname === "/results") {
-        shelves.forEach(shelf => shelf.classList.add(HIDDEN_CLASS));
+        shelves.forEach(shelf => {
+          const allowed = [...shelf.querySelectorAll(CONFIG.shortsCardSelector)].some(card => hasShortsLink(card) && isShortsChannelAllowed(card));
+          if (!allowed) shelf.classList.add(HIDDEN_CLASS);
+        });
         searchFilters.forEach(filter => filter.classList.add(HIDDEN_CLASS));
       }
 
       if (strictness >= 3 && location.pathname === "/feed/subscriptions") {
-        shelves.forEach(shelf => shelf.classList.add(HIDDEN_CLASS));
+        shelves.forEach(shelf => {
+          const allowed = [...shelf.querySelectorAll(CONFIG.shortsCardSelector)].some(card => hasShortsLink(card) && isShortsChannelAllowed(card));
+          if (!allowed) shelf.classList.add(HIDDEN_CLASS);
+        });
       }
 
       if (strictness >= 4 && location.pathname === "/") {
-        shelves.forEach(shelf => shelf.classList.add(HIDDEN_CLASS));
+        shelves.forEach(shelf => {
+          const allowed = [...shelf.querySelectorAll(CONFIG.shortsCardSelector)].some(card => hasShortsLink(card) && isShortsChannelAllowed(card));
+          if (!allowed) shelf.classList.add(HIDDEN_CLASS);
+        });
       }
     }
 
@@ -565,6 +581,7 @@
     enabledfiltering = result.enabledFiltering !== false;
     enableddebug = result.enabledDebug === true;
     applySettings(result);
+    if (!Array.isArray(result.channelWhitelist) && Array.isArray(result.livestreamWhitelist)) chrome.storage.local.set({ channelWhitelist: CONFIG.channelWhitelist });
     CONFIG.enabledShortsFiltering = result.enabledShortsFiltering === true;
     CONFIG.shortsStrictness = Math.max(1, Math.min(4, Math.round(Number(result.shortsStrictness) || 1)));
     CONFIG.hideShortsNavigation = result.hideShortsNavigation === true;
@@ -586,7 +603,7 @@
     const settingKeys = [
       "useCustomRules", "minAgeHours", "maxAgeDays", "maxViewsPerDay",
       "relativeMedianFraction", "filterVods", "enabledShortsFiltering",
-      "shortsStrictness", "hideShortsNavigation", "livestreamPolicy", "livestreamWhitelist"
+      "shortsStrictness", "hideShortsNavigation", "livestreamPolicy", "livestreamWhitelist", "channelWhitelist"
     ];
     if (settingKeys.some(key => changes[key])) {
       chrome.storage.local.get({
@@ -599,7 +616,8 @@
         shortsStrictness: 1,
         hideShortsNavigation: false,
         livestreamPolicy: 1,
-        livestreamWhitelist: []
+        livestreamWhitelist: [],
+        channelWhitelist: []
       }, settings => {
         applySettings(settings);
         CONFIG.enabledShortsFiltering = settings.enabledShortsFiltering === true;
@@ -640,6 +658,7 @@
       getSubscribedChannelIds,
       isLivestreamAllowed,
       addWhitelistedChannel,
+      isShortsChannelAllowed,
       isShortsUrl,
       hasShortsLink,
       getShortsTitle,
