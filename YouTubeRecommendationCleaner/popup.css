@@ -217,3 +217,36 @@ footer {
 .whitelist-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-top: 1px solid #e8eaed; }
 .whitelist-item > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .whitelist-remove { border: 0; border-radius: 4px; padding: 4px 8px; color: #b3261e; background: #fce8e6; cursor: pointer; font-size: 11px; }
+
+
+/* Collapsible channel whitelist sections */
+.whitelist-dropdown { padding: 10px 0 8px; }
+.whitelist-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+.whitelist-summary::-webkit-details-marker { display: none; }
+.whitelist-summary::after {
+  content: "";
+  flex: 0 0 7px;
+  width: 7px;
+  height: 7px;
+  margin-left: 3px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform .15s ease;
+}
+.whitelist-dropdown[open] .whitelist-summary::after { transform: rotate(225deg); }
+.whitelist-summary strong { font-size: 12px; }
+.whitelist-summary span { margin-left: auto; color: #5f6368; font-size: 11px; }
+.whitelist-content { padding-top: 5px; }
+.whitelist-content .hint { margin-top: 2px; }
+.whitelist-dropdown:not([open]) { padding-bottom: 10px; }
+@media (prefers-color-scheme: dark) {
+  .whitelist-summary span { color: #9aa0a6; }
+}
