@@ -31,10 +31,10 @@ const shortsStrictnessDescription = document.getElementById("shorts-strictness-d
 const hideShortsNavigation = document.getElementById("hide-shorts-navigation");
 
 const LIVESTREAM_LEVELS = [
-  { label: "Block all", description: "Hide all current livestreams in the Homepage and Subscriptions feed." },
+  { label: "Allow all", description: "Show current livestreams from every channel." },
   { label: "Subscribed", description: "Allow current livestreams from channels shown in your YouTube subscriptions list." },
   { label: "Whitelist", description: "Allow current livestreams only from channels you have explicitly whitelisted." },
-  { label: "Allow all", description: "Show current livestreams from every channel." }
+  { label: "Block all", description: "Hide all current livestreams in the Homepage and Subscriptions feed." }
 ];
 
 const SHORTS_LEVELS = [
@@ -213,7 +213,9 @@ function loadSettings(settings) {
   useCustomRules.checked = settings.useCustomRules === true;
   updateCustomRulesState(useCustomRules.checked);
   filterVods.checked = settings.filterVods !== false;
-  livestreamPolicy.value = Math.max(1, Math.min(4, Math.round(Number(settings.livestreamPolicy) || 1)));
+  // The UI runs Allow all → Block all, while storage/content.js retain the original policy values.
+  const storedLivestreamPolicy = Math.max(1, Math.min(4, Math.round(Number(settings.livestreamPolicy) || 1)));
+  livestreamPolicy.value = 5 - storedLivestreamPolicy;
   updateLivestreamPolicy();
   const channels = Array.isArray(settings.channelWhitelist) && (settings.channelWhitelist.length || !settings.livestreamWhitelist?.length)
     ? settings.channelWhitelist
@@ -259,7 +261,7 @@ useCustomRules.addEventListener("change", () => {
 
 livestreamPolicy.addEventListener("input", () => {
   const value = Number(livestreamPolicy.value);
-  chrome.storage.local.set({ livestreamPolicy: value });
+  chrome.storage.local.set({ livestreamPolicy: 5 - value });
   updateLivestreamPolicy();
 });
 
