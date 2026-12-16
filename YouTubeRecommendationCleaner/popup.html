@@ -45,16 +45,18 @@
           <span class="switch-track"></span>
         </label>
       </section>
-      <section class="whitelist-section">
-        <div class="setting-heading">
+      <details class="whitelist-section whitelist-dropdown">
+        <summary class="whitelist-summary">
           <strong>Whitelisted channels</strong>
           <span id="whitelist-count">0 channels</span>
+        </summary>
+        <div class="whitelist-content">
+          <p class="hint">Right-click a channel name on YouTube to add it here.</p>
+          <ul id="livestream-whitelist" class="whitelist-list" aria-live="polite">
+            <li class="whitelist-empty">No channels whitelisted yet.</li>
+          </ul>
         </div>
-        <p class="hint">Right-click a channel name on YouTube to add it here.</p>
-        <ul id="livestream-whitelist" class="whitelist-list" aria-live="polite">
-          <li class="whitelist-empty">No channels whitelisted yet.</li>
-        </ul>
-      </section>
+      </details>
       <section class="toggle-row debug-row">
         <div><strong>Developer mode</strong><span class="status-debug">Loading…</span></div>
         <label class="switch" aria-label="Enable developer mode"><input class="enabled-debug" type="checkbox"><span class="switch-track"></span></label>
@@ -171,11 +173,16 @@
         </label>
       </section>
 
-      <section class="whitelist-section">
-        <div class="setting-heading"><strong>Whitelisted channels</strong><span id="shorts-whitelist-count">0 channels</span></div>
-        <p class="hint">Channels are shared with Livestreams. Toggle access independently for each feed.</p>
-        <ul id="shorts-whitelist" class="whitelist-list" aria-live="polite"><li class="whitelist-empty">No channels whitelisted yet.</li></ul>
-      </section>
+      <details class="whitelist-section whitelist-dropdown">
+        <summary class="whitelist-summary">
+          <strong>Whitelisted channels</strong>
+          <span id="shorts-whitelist-count">0 channels</span>
+        </summary>
+        <div class="whitelist-content">
+          <p class="hint">Channels are shared with Livestreams. Toggle access independently for each feed.</p>
+          <ul id="shorts-whitelist" class="whitelist-list" aria-live="polite"><li class="whitelist-empty">No channels whitelisted yet.</li></ul>
+        </div>
+      </details>
       <p class="note">Filtering is disabled by default. Each strictness level includes all levels to its left.</p>
     </section>
 
