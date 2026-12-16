@@ -131,7 +131,7 @@ jobs:
                 '    linkedBranch { ref { name } }',
                 '  }',
                 '}'
-              ].join('\\n');
+              ].join('\n');
 
               const result = await github.graphql(mutation, {
                 issueId: issue.node_id,
