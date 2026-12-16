@@ -217,7 +217,7 @@ describe("livestream policy and whitelist", () => {
       { channelId: "UC1", channelName: "Original name" },
       { channelId: "UC1", channelName: "Changed name" },
       { channelId: "", channelName: "Invalid" }
-    ])).toEqual([{ channelId: "UC1", channelName: "Original name" }]);
+    ])).toEqual([{ channelId: "UC1", channelName: "Original name", shorts: true, livestreams: true }]);
   });
 
   it("extracts channel ID and display name from a channel link", () => {
@@ -232,8 +232,33 @@ describe("livestream policy and whitelist", () => {
     const channel = { channelId: "UCabc123", channelName: "Example Channel" };
     expect(api.addWhitelistedChannel(channel)).toBe(true);
     expect(api.addWhitelistedChannel(channel)).toBe(false);
-    expect(api.CONFIG.livestreamWhitelist).toEqual([channel]);
-    expect(chrome.storage.local.set).toHaveBeenCalledWith({ livestreamWhitelist: [channel] });
+    expect(api.CONFIG.channelWhitelist).toEqual([{ ...channel, shorts: true, livestreams: true }]);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({ channelWhitelist: [{ ...channel, shorts: true, livestreams: true }] });
+  });
+
+
+  it("enables a channel for both feeds when added from either feed", () => {
+    const channel = { channelId: "UCshorts", channelName: "Shorts Channel" };
+    expect(api.addWhitelistedChannel(channel)).toBe(true);
+    expect(api.CONFIG.channelWhitelist).toEqual([{ ...channel, shorts: true, livestreams: true }]);
+    expect(api.isShortsChannelAllowed(addChannelCard("/channel/UCshorts"))).toBe(true);
+  });
+
+  it("retains independently disabled feed permissions when normalising entries", () => {
+    expect(api.normaliseWhitelist([
+      { channelId: "UC1", channelName: "Channel", shorts: false, livestreams: true }
+    ])).toEqual([
+      { channelId: "UC1", channelName: "Channel", shorts: false, livestreams: true }
+    ]);
+  });
+
+  it("migrates legacy livestream whitelist entries as enabled for both feeds", () => {
+    api.applySettings({
+      livestreamWhitelist: [{ channelId: "UClegacy", channelName: "Legacy Channel" }]
+    });
+    expect(api.CONFIG.channelWhitelist).toEqual([
+      { channelId: "UClegacy", channelName: "Legacy Channel", shorts: true, livestreams: true }
+    ]);
   });
 
   it.each([
