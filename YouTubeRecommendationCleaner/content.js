@@ -345,6 +345,15 @@
       .filter(card => hasShortsLink(card));
   }
 
+  // Shorts can be rendered as a reel shelf in Watch next rather than as
+  // standard video lockups. These shelves need to be evaluated separately.
+  function getShortsSidebarShelves() {
+    const sidebar = document.querySelector(CONFIG.sidebarSelector);
+    if (!sidebar) return [];
+    return [...new Set(sidebar.querySelectorAll(CONFIG.shortsShelfSelector))]
+      .filter(isShortsShelf);
+  }
+
   function getShortsSearchFilter() {
     if (location.pathname !== "/results") return [];
 
@@ -389,19 +398,25 @@
     const strictness = CONFIG.shortsStrictness;
 
     const sidebarCards = getShortsSidebarCards();
+    const sidebarShelves = getShortsSidebarShelves();
     const shelves = getShortsShelves();
     const searchFilters = getShortsSearchFilter();
     const navLinks = getShortsNavigationLinks();
 
     // Always clear our previous decisions first so lowering strictness or
     // disabling filtering restores elements that are still present in the DOM.
-    [...sidebarCards, ...shelves, ...searchFilters, ...navLinks].forEach(element => {
+    [...sidebarCards, ...sidebarShelves, ...shelves, ...searchFilters, ...navLinks].forEach(element => {
       element.classList.remove(HIDDEN_CLASS);
     });
 
     if (enabled) {
       if (strictness >= 1) {
         sidebarCards.forEach(card => { if (!isShortsChannelAllowed(card)) card.classList.add(HIDDEN_CLASS); });
+        sidebarShelves.forEach(shelf => {
+          const allowed = [...shelf.querySelectorAll(CONFIG.shortsCardSelector)]
+            .some(card => hasShortsLink(card) && isShortsChannelAllowed(card));
+          if (!allowed) shelf.classList.add(HIDDEN_CLASS);
+        });
       }
 
       if (strictness >= 2 && location.pathname === "/results") {
@@ -436,6 +451,7 @@
       strictness,
       hideNavigation: CONFIG.hideShortsNavigation,
       sidebarCards: sidebarCards.length,
+      sidebarShelves: sidebarShelves.length,
       shelves: shelves.length,
       searchFilters: searchFilters.length,
       navigationLinks: navLinks.length
@@ -665,6 +681,7 @@
       isShortsShelf,
       getShortsShelves,
       getShortsSidebarCards,
+      getShortsSidebarShelves,
       getShortsSearchFilter,
       getShortsNavigationLinks,
       applyShortsFiltering,

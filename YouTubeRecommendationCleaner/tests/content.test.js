@@ -350,6 +350,47 @@ describe("Shorts filtering", () => {
     expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(true);
   });
 
+  it("detects reel shelves rendered inside the watch sidebar", () => {
+    const sidebar = document.createElement("ytd-item-section-renderer");
+    sidebar.className = "ytd-watch-next-secondary-results-renderer";
+    const shelf = document.createElement("ytd-reel-shelf-renderer");
+    const title = document.createElement("h2");
+    title.id = "title";
+    title.textContent = "Shorts";
+    const short = document.createElement("ytm-shorts-lockup-view-model-v2");
+    const link = document.createElement("a");
+    link.href = "/shorts/example";
+    short.append(link);
+    shelf.append(title, short);
+    sidebar.append(shelf);
+    document.body.append(sidebar);
+
+    expect(api.getShortsSidebarShelves()).toEqual([shelf]);
+    expect(api.getShortsShelves()).not.toContain(shelf);
+  });
+
+  it("hides a reel shelf in the watch sidebar at strictness level one", () => {
+    const sidebar = document.createElement("ytd-item-section-renderer");
+    sidebar.className = "ytd-watch-next-secondary-results-renderer";
+    const shelf = document.createElement("ytd-reel-shelf-renderer");
+    const title = document.createElement("h2");
+    title.id = "title";
+    title.textContent = "Shorts";
+    const short = document.createElement("ytm-shorts-lockup-view-model-v2");
+    const link = document.createElement("a");
+    link.href = "/shorts/example";
+    short.append(link);
+    shelf.append(title, short);
+    sidebar.append(shelf);
+    document.body.append(sidebar);
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsStrictness = 1;
+
+    api.applyShortsFiltering();
+
+    expect(shelf.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+
   it("hides Shorts search shelves and the Shorts filter chip at level two", () => {
     window.history.pushState({}, "", "/results?search_query=test");
     const shelf = addShortsShelf();
