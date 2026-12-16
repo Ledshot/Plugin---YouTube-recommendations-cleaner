@@ -216,7 +216,9 @@ function loadSettings(settings) {
   filterVods.checked = settings.filterVods !== false;
   livestreamPolicy.value = Math.max(1, Math.min(4, Math.round(Number(settings.livestreamPolicy) || 1)));
   updateLivestreamPolicy();
-  const channels = Array.isArray(settings.channelWhitelist) ? settings.channelWhitelist : (settings.livestreamWhitelist || []).map(channel => ({ ...channel, shorts: true, livestreams: true }));
+  const channels = Array.isArray(settings.channelWhitelist) && (settings.channelWhitelist.length || !settings.livestreamWhitelist?.length)
+    ? settings.channelWhitelist
+    : (settings.livestreamWhitelist || []).map(channel => ({ ...channel, shorts: true, livestreams: true }));
   renderWhitelist(channels, "livestreams");
   renderWhitelist(channels, "shorts");
   shortsFiltering.checked = settings.enabledShortsFiltering === true;
