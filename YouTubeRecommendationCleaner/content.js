@@ -350,8 +350,16 @@
   function getShortsSidebarShelves() {
     const sidebar = document.querySelector(CONFIG.sidebarSelector);
     if (!sidebar) return [];
-    return [...new Set(sidebar.querySelectorAll(CONFIG.shortsShelfSelector))]
+
+    // YouTube may wrap the reel shelf in a separate item-section renderer.
+    // Hide that wrapper as well, but never hide the Watch next sidebar itself.
+    const shelves = [...new Set(sidebar.querySelectorAll(CONFIG.shortsShelfSelector))]
       .filter(isShortsShelf);
+
+    return [...new Set(shelves.map(shelf => {
+      const container = shelf.closest("ytd-item-section-renderer");
+      return container && container !== sidebar ? container : shelf;
+    }))];
   }
 
   function getShortsSearchFilter() {
