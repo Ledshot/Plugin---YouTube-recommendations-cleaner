@@ -15,7 +15,7 @@ jobs:
     if: github.event.issue.pull_request == null
     runs-on: ubuntu-latest
     steps:
-      - name: Create the requested branch
+      - name: Create the requested linked branch
         uses: actions/github-script@v7
         with:
           script: |
@@ -108,7 +108,9 @@ jobs:
             const branchName = branchMatch[1].toLowerCase() + '/' + paddedIssueNumber + '-' + slug;
 
             try {
-              // Always branch from the latest commit on the repository's default branch.
+              // Resolve the latest default-branch commit, then create the branch
+              // through GitHub's linked-branch mutation. This both creates the
+              // Git ref and records the issue's Development-section relationship.
               const repository = await github.rest.repos.get({ owner, repo });
               const defaultBranch = repository.data.default_branch;
               const base = await github.rest.repos.getBranch({
@@ -117,28 +119,49 @@ jobs:
                 branch: defaultBranch
               });
 
-              await github.rest.git.createRef({
-                owner,
-                repo,
-                ref: 'refs/heads/' + branchName,
-                sha: base.data.commit.sha
+              const mutation = [
+                'mutation($issueId: ID!, $repositoryId: ID!, $name: String!, $oid: GitObjectID!) {',
+                '  createLinkedBranch(input: {',
+                '    issueId: $issueId,',
+                '    repositoryId: $repositoryId,',
+                '    name: $name,',
+                '    oid: $oid',
+                '  }) {',
+                '    issue { number }',
+                '    linkedBranch { ref { name } }',
+                '  }',
+                '}'
+              ].join('\n');
+
+              const result = await github.graphql(mutation, {
+                issueId: issue.node_id,
+                repositoryId: context.payload.repository.node_id,
+                name: branchName,
+                oid: base.data.commit.sha
               });
 
+              const linkedBranchName = result.createLinkedBranch?.linkedBranch?.ref?.name;
+              if (!linkedBranchName) {
+                throw new Error('GitHub did not return a linked branch. The branch may already exist.');
+              }
+
               const branchUrl = 'https://github.com/' + owner + '/' + repo + '/tree/' +
-                encodeURIComponent(branchName).replace(/%2F/g, '/');
+                encodeURIComponent(linkedBranchName).replace(/%2F/g, '/');
               await reply([
-                'Successfully created the issue branch:',
+                'Successfully created and linked the issue branch:',
                 '',
-                '[' + branchName + '](' + branchUrl + ')',
+                '[' + linkedBranchName + '](' + branchUrl + ')',
                 '',
+                'The branch is now visible in this issue’s Development section.',
                 'Created from the latest ' + defaultBranch + ' branch.'
               ].join('\n'));
             } catch (error) {
-              if (error.status === 422) {
+              const message = error.message || 'Unknown error';
+              if (/already exists|already been taken|Reference already exists/i.test(message)) {
                 await reply('The branch ' + branchName + ' already exists. I have not changed or overwritten it.');
                 return;
               }
 
-              core.setFailed('Failed to create branch: ' + error.message);
-              await reply('I could not create the branch because GitHub returned an error. Check the Actions run for details.');
+              core.setFailed('Failed to create linked branch: ' + message);
+              await reply('I could not create and link the branch because GitHub returned an error. Check the Actions run for details.');
             }
