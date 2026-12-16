@@ -15,8 +15,10 @@ const filterVods = document.getElementById("filter-vods");
 const livestreamPolicy = document.getElementById("livestream-policy");
 const livestreamPolicyValue = document.getElementById("livestream-policy-value");
 const livestreamPolicyDescription = document.getElementById("livestream-policy-description");
-const whitelistList = document.getElementById("livestream-whitelist");
-const whitelistCount = document.getElementById("whitelist-count");
+const livestreamWhitelistList = document.getElementById("livestream-whitelist");
+const livestreamWhitelistCount = document.getElementById("whitelist-count");
+const shortsWhitelistList = document.getElementById("shorts-whitelist");
+const shortsWhitelistCount = document.getElementById("shorts-whitelist-count");
 const useCustomRules = document.getElementById("use-custom-rules");
 const customRuleControls = document.getElementById("custom-rule-controls");
 const customRulesStatus = document.getElementById("custom-rules-status");
@@ -53,6 +55,7 @@ const DEFAULTS = {
   filterVods: true,
   livestreamPolicy: 1,
   livestreamWhitelist: [],
+  channelWhitelist: [],
   enabledShortsFiltering: false,
   shortsStrictness: 1,
   hideShortsNavigation: false
@@ -139,36 +142,41 @@ function updateLivestreamPolicy() {
   livestreamPolicyDescription.textContent = selected.description;
 }
 
-function renderWhitelist(entries) {
+function renderWhitelist(entries, feed) {
   const channels = Array.isArray(entries) ? entries : [];
-  whitelistCount.textContent = `${channels.length} ${channels.length === 1 ? "channel" : "channels"}`;
-  whitelistList.replaceChildren();
+  const list = feed === "shorts" ? shortsWhitelistList : livestreamWhitelistList;
+  const count = feed === "shorts" ? shortsWhitelistCount : livestreamWhitelistCount;
+  count.textContent = `${channels.length} ${channels.length === 1 ? "channel" : "channels"}`;
+  list.replaceChildren();
   if (!channels.length) {
     const empty = document.createElement("li");
     empty.className = "whitelist-empty";
     empty.textContent = "No channels whitelisted yet.";
-    whitelistList.append(empty);
+    list.append(empty);
     return;
   }
-
   channels.forEach(channel => {
     const item = document.createElement("li");
     item.className = "whitelist-item";
     const name = document.createElement("span");
     name.textContent = channel.channelName || channel.channelId;
     name.title = channel.channelId;
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "whitelist-remove";
-    remove.textContent = "Remove";
-    remove.setAttribute("aria-label", `Remove ${name.textContent} from whitelist`);
-    remove.addEventListener("click", () => {
-      const updated = channels.filter(entry => entry.channelId !== channel.channelId);
-      chrome.storage.local.set({ livestreamWhitelist: updated });
-      renderWhitelist(updated);
+    const permission = document.createElement("label");
+    permission.className = "whitelist-permission";
+    const toggle = document.createElement("input");
+    toggle.type = "checkbox";
+    toggle.checked = channel[feed] !== false;
+    toggle.setAttribute("aria-label", `Allow ${name.textContent} in ${feed === "shorts" ? "Shorts" : "Livestreams"}`);
+    toggle.addEventListener("change", () => {
+      const updated = channels.map(entry => entry.channelId === channel.channelId ? { ...entry, [feed]: toggle.checked } : entry)
+        .filter(entry => entry.shorts || entry.livestreams);
+      chrome.storage.local.set({ channelWhitelist: updated });
+      renderWhitelist(updated, "livestreams");
+      renderWhitelist(updated, "shorts");
     });
-    item.append(name, remove);
-    whitelistList.append(item);
+    permission.append(toggle, document.createTextNode(feed === "shorts" ? "Shorts" : "Livestreams"));
+    item.append(name, permission);
+    list.append(item);
   });
 }
 
@@ -208,7 +216,9 @@ function loadSettings(settings) {
   filterVods.checked = settings.filterVods !== false;
   livestreamPolicy.value = Math.max(1, Math.min(4, Math.round(Number(settings.livestreamPolicy) || 1)));
   updateLivestreamPolicy();
-  renderWhitelist(settings.livestreamWhitelist);
+  const channels = Array.isArray(settings.channelWhitelist) ? settings.channelWhitelist : (settings.livestreamWhitelist || []).map(channel => ({ ...channel, shorts: true, livestreams: true }));
+  renderWhitelist(channels, "livestreams");
+  renderWhitelist(channels, "shorts");
   shortsFiltering.checked = settings.enabledShortsFiltering === true;
   hideShortsNavigation.checked = settings.hideShortsNavigation === true;
   shortsStrictness.value = Math.max(1, Math.min(4, Math.round(Number(settings.shortsStrictness) || 1)));
