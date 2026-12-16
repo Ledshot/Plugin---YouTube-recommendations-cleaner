@@ -119,27 +119,26 @@ jobs:
                 branch: defaultBranch
               });
 
-              const result = await github.graphql(
-                \`mutation($issueId: ID!, $repositoryId: ID!, $name: String!, $oid: GitObjectID!) {
-                  createLinkedBranch(input: {
-                    issueId: $issueId,
-                    repositoryId: $repositoryId,
-                    name: $name,
-                    oid: $oid
-                  }) {
-                    issue { number }
-                    linkedBranch {
-                      ref { name }
-                    }
-                  }
-                }\`,
-                {
-                  issueId: issue.node_id,
-                  repositoryId: context.payload.repository.node_id,
-                  name: branchName,
-                  oid: base.data.commit.sha
-                }
-              );
+              const mutation = [
+                'mutation($issueId: ID!, $repositoryId: ID!, $name: String!, $oid: GitObjectID!) {',
+                '  createLinkedBranch(input: {',
+                '    issueId: $issueId,',
+                '    repositoryId: $repositoryId,',
+                '    name: $name,',
+                '    oid: $oid',
+                '  }) {',
+                '    issue { number }',
+                '    linkedBranch { ref { name } }',
+                '  }',
+                '}'
+              ].join('\\n');
+
+              const result = await github.graphql(mutation, {
+                issueId: issue.node_id,
+                repositoryId: context.payload.repository.node_id,
+                name: branchName,
+                oid: base.data.commit.sha
+              });
 
               const linkedBranchName = result.createLinkedBranch?.linkedBranch?.ref?.name;
               if (!linkedBranchName) {
