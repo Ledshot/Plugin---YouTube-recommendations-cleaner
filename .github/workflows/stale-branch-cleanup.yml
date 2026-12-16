@@ -1,0 +1,271 @@
+name: Clean up stale branches
+
+on:
+  schedule:
+    - cron: "17 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: read
+
+concurrency:
+  group: stale-branch-cleanup
+  cancel-in-progress: false
+
+jobs:
+  stale-branches:
+    name: Find and clean up stale branches
+    runs-on: ubuntu-latest
+    steps:
+      - name: Detect, report, and clean up stale branches
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const DAY_MS = 24 * 60 * 60 * 1000;
+            const STALE_AFTER_DAYS = 7;
+            const WARNING_PERIOD_DAYS = 7;
+            const now = Date.now();
+
+            const repository = await github.rest.repos.get({ owner, repo });
+            const defaultBranch = repository.data.default_branch;
+            const mainBranch = await github.rest.repos.getBranch({
+              owner,
+              repo,
+              branch: defaultBranch
+            });
+            const mainCommitDate = new Date(
+              mainBranch.data.commit.commit.committer.date
+            ).getTime();
+
+            const [branches, openPullRequests, openIssues] = await Promise.all([
+              github.paginate(github.rest.repos.listBranches, {
+                owner,
+                repo,
+                per_page: 100
+              }),
+              github.paginate(github.rest.pulls.list, {
+                owner,
+                repo,
+                state: 'open',
+                per_page: 100
+              }),
+              github.paginate(github.rest.issues.listForRepo, {
+                owner,
+                repo,
+                state: 'open',
+                per_page: 100
+              })
+            ]);
+
+            const trackerIssues = openIssues.filter(issue =>
+              !issue.pull_request && issue.title.startsWith('Stale branch: ')
+            );
+
+            const trackerFor = branchName => trackerIssues.find(issue =>
+              issue.title === `Stale branch: ${branchName}`
+            );
+
+            const closeTracker = async (issue, reason) => {
+              if (!issue) return;
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: issue.number,
+                body: reason
+              });
+              await github.rest.issues.update({
+                owner,
+                repo,
+                issue_number: issue.number,
+                state: 'closed',
+                state_reason: 'completed'
+              });
+            };
+
+            const protectedByName = new Set([defaultBranch]);
+            const checkedBranches = new Set();
+            const summary = [];
+
+            for (const branchInfo of branches) {
+              const branchName = branchInfo.name;
+              const tracker = trackerFor(branchName);
+              checkedBranches.add(branchName);
+
+              // Never touch the default branch, protected branches, or branches
+              // currently associated with an open pull request.
+              if (protectedByName.has(branchName) || branchInfo.protected) {
+                await closeTracker(
+                  tracker,
+                  'This branch is protected and will not be considered for automatic deletion.'
+                );
+                continue;
+              }
+
+              const hasOpenPullRequest = openPullRequests.some(pr =>
+                pr.head.ref === branchName &&
+                pr.head.repo?.full_name === `${owner}/${repo}`
+              );
+
+              if (hasOpenPullRequest) {
+                await closeTracker(
+                  tracker,
+                  'This branch has an open pull request, so it is excluded from stale-branch cleanup.'
+                );
+                continue;
+              }
+
+              let branch;
+              let comparison;
+              try {
+                [branch, comparison] = await Promise.all([
+                  github.rest.repos.getBranch({ owner, repo, branch: branchName }),
+                  github.rest.repos.compareCommits({
+                    owner,
+                    repo,
+                    base: defaultBranch,
+                    head: branchName
+                  })
+                ]);
+              } catch (error) {
+                core.warning(`Could not inspect ${branchName}: ${error.message}`);
+                continue;
+              }
+
+              const branchCommitDate = new Date(
+                branch.data.commit.commit.committer.date
+              ).getTime();
+              const ageBehindMainDays = (mainCommitDate - branchCommitDate) / DAY_MS;
+              const isBehindMain = (comparison.data.behind_by || 0) > 0;
+              const isStale = isBehindMain &&
+                ageBehindMainDays > STALE_AFTER_DAYS;
+
+              if (!isStale) {
+                await closeTracker(
+                  tracker,
+                  'This branch no longer meets the stale-branch criteria. The warning has been closed and the branch has been left untouched.'
+                );
+                continue;
+              }
+
+              const behindBy = comparison.data.behind_by || 0;
+              const commitDateText = new Date(branchCommitDate).toISOString();
+              const mainDateText = new Date(mainCommitDate).toISOString();
+
+              if (!tracker) {
+                const warningDate = new Date(now + WARNING_PERIOD_DAYS * DAY_MS)
+                  .toISOString()
+                  .slice(0, 10);
+
+                const created = await github.rest.issues.create({
+                  owner,
+                  repo,
+                  title: `Stale branch: ${branchName}`,
+                  body: [
+                    '## Stale branch warning',
+                    '',
+                    `The branch \`${branchName}\` has been identified as stale.`,
+                    '',
+                    `- Latest branch commit: ${commitDateText}`,
+                    `- Latest ${defaultBranch} commit: ${mainDateText}`,
+                    `- Commits behind ${defaultBranch}: ${behindBy}`,
+                    `- Age difference: ${ageBehindMainDays.toFixed(1)} days`,
+                    '',
+                    `**Scheduled deletion check:** on or after ${warningDate} (7 days after detection).`,
+                    '',
+                    'The workflow will check again before deleting anything. The branch will be left alone if it is no longer stale, is protected, or has an open pull request.',
+                    '',
+                    '<!-- stale-branch-cleanup-tracker -->'
+                  ].join('\n')
+                });
+
+                summary.push(`⚠️ ${branchName}: warning issue #${created.data.number} created.`);
+                continue;
+              }
+
+              const detectedAt = new Date(tracker.created_at).getTime();
+              const warningPeriodElapsed = now - detectedAt >= WARNING_PERIOD_DAYS * DAY_MS;
+
+              if (!warningPeriodElapsed) {
+                summary.push(
+                  `⏳ ${branchName}: warning period in progress (issue #${tracker.number}).`
+                );
+                continue;
+              }
+
+              // Recheck immediately before deletion to avoid deleting a branch
+              // that has become protected or gained an open pull request.
+              const latestBranch = await github.rest.repos.getBranch({
+                owner,
+                repo,
+                branch: branchName
+              });
+              const latestComparison = await github.rest.repos.compareCommits({
+                owner,
+                repo,
+                base: defaultBranch,
+                head: branchName
+              });
+              const latestMain = await github.rest.repos.getBranch({
+                owner,
+                repo,
+                branch: defaultBranch
+              });
+              const latestMainDate = new Date(
+                latestMain.data.commit.commit.committer.date
+              ).getTime();
+              const latestBranchDate = new Date(
+                latestBranch.data.commit.commit.committer.date
+              ).getTime();
+              const stillStale =
+                (latestComparison.data.behind_by || 0) > 0 &&
+                (latestMainDate - latestBranchDate) / DAY_MS > STALE_AFTER_DAYS;
+
+              const latestPullRequests = await github.paginate(github.rest.pulls.list, {
+                owner,
+                repo,
+                state: 'open',
+                head: `${owner}:${branchName}`,
+                per_page: 100
+              });
+
+              if (!stillStale || latestBranch.data.protected || latestPullRequests.length > 0) {
+                await closeTracker(
+                  tracker,
+                  'The final safety check found that this branch no longer qualifies for deletion. It has been left untouched.'
+                );
+                summary.push(`✅ ${branchName}: final check passed; branch retained.`);
+                continue;
+              }
+
+              await github.rest.git.deleteRef({
+                owner,
+                repo,
+                ref: `heads/${branchName}`
+              });
+
+              await closeTracker(
+                tracker,
+                'The branch was still stale after the 7-day warning period and has now been deleted.'
+              );
+              summary.push(`🗑️ ${branchName}: deleted after warning period.`);
+            }
+
+            // Close tracker issues for branches that have already disappeared.
+            for (const tracker of trackerIssues) {
+              const branchName = tracker.title.slice('Stale branch: '.length);
+              if (!checkedBranches.has(branchName)) {
+                await closeTracker(
+                  tracker,
+                  'This branch no longer exists. The tracking issue has been closed.'
+                );
+              }
+            }
+
+            await core.summary
+              .addHeading('Stale branch cleanup')
+              .addRaw(`Default branch: \`${defaultBranch}\`\n\n`)
+              .addList(summary.length ? summary : ['No stale branches found.'])
+              .write();
