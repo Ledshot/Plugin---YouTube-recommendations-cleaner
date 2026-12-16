@@ -55,7 +55,6 @@ const DEFAULTS = {
   filterVods: true,
   livestreamPolicy: 1,
   livestreamWhitelist: [],
-  channelWhitelist: [],
   enabledShortsFiltering: false,
   shortsStrictness: 1,
   hideShortsNavigation: false
