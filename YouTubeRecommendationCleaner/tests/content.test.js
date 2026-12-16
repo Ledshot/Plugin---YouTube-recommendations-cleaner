@@ -264,12 +264,12 @@ describe("livestream policy and whitelist", () => {
   it.each([
     [1, [], false],
     [2, [], false],
-    [3, [{ channelId: "UCabc123", channelName: "Saved name" }], true],
+    [3, [{ channelId: "UCabc123", channelName: "Saved name", shorts: true, livestreams: true }], true],
     [4, [], true]
   ])("applies livestream policy level %s", (policy, whitelist, expectedAllowed) => {
     const card = addChannelCard();
     api.CONFIG.livestreamPolicy = policy;
-    api.CONFIG.livestreamWhitelist = whitelist;
+    api.CONFIG.channelWhitelist = api.normaliseWhitelist(whitelist);
     expect(api.isLivestreamAllowed(card)).toBe(expectedAllowed);
   });
 
@@ -567,7 +567,7 @@ describe("evaluate", () => {
     channel.textContent = "Example Channel";
     liveCard.append(channel);
     api.CONFIG.livestreamPolicy = 3;
-    api.CONFIG.livestreamWhitelist = [{ channelId: "UCabc123", channelName: "Saved channel name" }];
+    api.CONFIG.channelWhitelist = [{ channelId: "UCabc123", channelName: "Saved channel name", shorts: true, livestreams: true }];
     api.CONFIG.filterVods = true;
 
     api.evaluate();
