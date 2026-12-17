@@ -4,6 +4,10 @@ const debugToggles = [...document.querySelectorAll(".enabled-debug")];
 const debugStatuses = [...document.querySelectorAll(".status-debug")];
 const tabButtons = [...document.querySelectorAll(".tab-button")];
 const tabPanels = [...document.querySelectorAll(".tab-panel")];
+const settingsWindow = document.getElementById("settings-window");
+const openSettingsButton = document.getElementById("open-settings");
+const closeSettingsButton = document.getElementById("close-settings");
+const themePreference = document.getElementById("theme-preference");
 
 const minAgeSlider = document.getElementById("age-min-position");
 const maxAgeSlider = document.getElementById("age-max-position");
@@ -47,6 +51,7 @@ const SHORTS_LEVELS = [
 const DEFAULTS = {
   enabledFiltering: true,
   enabledDebug: false,
+  themePreference: "system",
   useCustomRules: false,
   minAgeHours: 1,
   maxAgeDays: 14,
@@ -110,6 +115,36 @@ function updateStatusDebug(value) {
     status.style.color = value ? "#188038" : "#5f6368";
   });
 }
+
+function applyTheme(theme) {
+  const preference = ["light", "dark", "system"].includes(theme) ? theme : "system";
+  document.documentElement.dataset.theme = preference;
+  document.documentElement.style.colorScheme = preference === "system" ? "light dark" : preference;
+  themePreference.value = preference;
+}
+
+function openSettings() {
+  settingsWindow.hidden = false;
+  closeSettingsButton.focus();
+}
+
+function closeSettings() {
+  settingsWindow.hidden = true;
+  openSettingsButton.focus();
+}
+
+openSettingsButton.addEventListener("click", openSettings);
+closeSettingsButton.addEventListener("click", closeSettings);
+settingsWindow.addEventListener("click", event => {
+  if (event.target.matches("[data-close-settings]")) closeSettings();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !settingsWindow.hidden) closeSettings();
+});
+themePreference.addEventListener("change", () => {
+  chrome.storage.local.set({ themePreference: themePreference.value });
+  applyTheme(themePreference.value);
+});
 
 function selectTab(tabName) {
   tabButtons.forEach(button => {
@@ -206,6 +241,7 @@ function saveAgeRange() {
 }
 
 function loadSettings(settings) {
+  applyTheme(settings.themePreference);
   toggleFiltering.checked = settings.enabledFiltering !== false;
   updateStatusDebug(settings.enabledDebug === true);
   const savedTab = ["homepage", "subscriptions"].includes(settings.selectedPopupTab) ? "livestreams" : settings.selectedPopupTab;
