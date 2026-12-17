@@ -8,6 +8,7 @@ const settingsWindow = document.getElementById("settings-window");
 const openSettingsButton = document.getElementById("open-settings");
 const closeSettingsButton = document.getElementById("close-settings");
 const themePreference = document.getElementById("theme-preference");
+const hidePlayablesNavigation = document.getElementById("hide-playables-navigation");
 
 const minAgeSlider = document.getElementById("age-min-position");
 const maxAgeSlider = document.getElementById("age-max-position");
@@ -52,6 +53,7 @@ const DEFAULTS = {
   enabledFiltering: true,
   enabledDebug: false,
   themePreference: "system",
+  hidePlayablesNavigation: true,
   useCustomRules: false,
   minAgeHours: 1,
   maxAgeDays: 14,
@@ -244,6 +246,7 @@ function loadSettings(settings) {
   applyTheme(settings.themePreference);
   toggleFiltering.checked = settings.enabledFiltering !== false;
   updateStatusDebug(settings.enabledDebug === true);
+  hidePlayablesNavigation.checked = settings.hidePlayablesNavigation !== false;
   const savedTab = ["homepage", "subscriptions"].includes(settings.selectedPopupTab) ? "livestreams" : settings.selectedPopupTab;
   selectTab(["livestreams", "watch-next", "shorts"].includes(savedTab) ? savedTab : "livestreams");
   useCustomRules.checked = settings.useCustomRules === true;
@@ -299,6 +302,10 @@ livestreamPolicy.addEventListener("input", () => {
   const value = Number(livestreamPolicy.value);
   chrome.storage.local.set({ livestreamPolicy: 5 - value });
   updateLivestreamPolicy();
+});
+
+hidePlayablesNavigation.addEventListener("change", () => {
+  chrome.storage.local.set({ hidePlayablesNavigation: hidePlayablesNavigation.checked });
 });
 
 filterVods.addEventListener("change", () => {
