@@ -285,6 +285,49 @@ describe("livestream policy and whitelist", () => {
   });
 });
 
+describe("Playables navigation filtering", () => {
+  function addPlayablesNavigationEntry({ href = "/playables", label = "Playables" } = {}) {
+    const entry = document.createElement("ytd-guide-entry-renderer");
+    const link = document.createElement("a");
+    link.id = "endpoint";
+    link.setAttribute("href", href);
+    const title = document.createElement("yt-formatted-string");
+    title.textContent = label;
+    link.append(title);
+    entry.append(link);
+    document.body.append(entry);
+    return entry;
+  }
+
+  it("detects the Playables navigation entry by URL or label", () => {
+    const byUrl = addPlayablesNavigationEntry();
+    const byLabel = addPlayablesNavigationEntry({ href: "/custom", label: "Playables" });
+    addPlayablesNavigationEntry({ href: "/gaming", label: "Gaming" });
+
+    expect(api.getPlayablesNavigationLinks()).toEqual([byUrl, byLabel]);
+  });
+
+  it("hides Playables by default independently of Shorts filtering", () => {
+    const entry = addPlayablesNavigationEntry();
+    api.applySettings({ hidePlayablesNavigation: true, useCustomRules: false });
+    api.CONFIG.enabledShortsFiltering = false;
+    api.CONFIG.hideShortsNavigation = false;
+
+    api.applyShortsFiltering();
+
+    expect(entry.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+
+  it("restores Playables navigation when the setting is disabled", () => {
+    const entry = addPlayablesNavigationEntry();
+    api.applySettings({ hidePlayablesNavigation: false, useCustomRules: false });
+
+    api.applyShortsFiltering();
+
+    expect(entry.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+});
+
 describe("Shorts filtering", () => {
   function addShortsSidebarCard() {
     const sidebar = document.createElement("ytd-item-section-renderer");

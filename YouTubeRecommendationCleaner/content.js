@@ -52,6 +52,7 @@
     // VOD filtering is a standalone preference shared by the Homepage,
     // Subscriptions feed, and Watch next. It is not part of custom performance rules.
     CONFIG.filterVods = settings.filterVods !== false;
+    CONFIG.hidePlayablesNavigation = settings.hidePlayablesNavigation !== false;
     CONFIG.livestreamPolicy = Math.max(1, Math.min(4, Math.round(Number(settings.livestreamPolicy) || 1)));
     const legacyWhitelist = Array.isArray(settings.livestreamWhitelist) ? settings.livestreamWhitelist : [];
     CONFIG.channelWhitelist = normaliseWhitelist(Array.isArray(settings.channelWhitelist) ? settings.channelWhitelist : legacyWhitelist);
@@ -401,6 +402,24 @@
     }))];
   }
 
+  function getPlayablesNavigationLinks() {
+    const entries = [...document.querySelectorAll(
+      "#items > ytd-guide-entry-renderer, ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer"
+    )];
+
+    return [...new Set(entries.filter(entry => {
+      const endpoint = entry.querySelector("#endpoint");
+      const href = endpoint?.getAttribute("href") ||
+        endpoint?.querySelector("a[href]")?.getAttribute("href") ||
+        entry.querySelector("a[href]")?.getAttribute("href");
+      const label = entry.querySelector(
+        "#endpoint yt-formatted-string, #endpoint tp-yt-paper-item yt-formatted-string, yt-formatted-string"
+      )?.textContent?.trim().toLowerCase();
+
+      return href === "/playables" || label === "playables";
+    }))];
+  }
+
   function applyShortsFiltering() {
     const enabled = CONFIG.enabledShortsFiltering;
     const strictness = CONFIG.shortsStrictness;
@@ -410,10 +429,11 @@
     const shelves = getShortsShelves();
     const searchFilters = getShortsSearchFilter();
     const navLinks = getShortsNavigationLinks();
+    const playablesLinks = getPlayablesNavigationLinks();
 
     // Always clear our previous decisions first so lowering strictness or
     // disabling filtering restores elements that are still present in the DOM.
-    [...sidebarCards, ...sidebarShelves, ...shelves, ...searchFilters, ...navLinks].forEach(element => {
+    [...sidebarCards, ...sidebarShelves, ...shelves, ...searchFilters, ...navLinks, ...playablesLinks].forEach(element => {
       element.classList.remove(HIDDEN_CLASS);
     });
 
@@ -454,6 +474,10 @@
       navLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
     }
 
+    if (CONFIG.hidePlayablesNavigation) {
+      playablesLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
+    }
+
     debugLog("Shorts filtering evaluated", {
       enabled,
       strictness,
@@ -462,7 +486,9 @@
       sidebarShelves: sidebarShelves.length,
       shelves: shelves.length,
       searchFilters: searchFilters.length,
-      navigationLinks: navLinks.length
+      navigationLinks: navLinks.length,
+      playablesNavigationLinks: playablesLinks.length,
+      hidePlayablesNavigation: CONFIG.hidePlayablesNavigation
     });
   }
 
@@ -600,7 +626,8 @@
     livestreamWhitelist: [],
     enabledShortsFiltering: false,
     shortsStrictness: 1,
-    hideShortsNavigation: false
+    hideShortsNavigation: false,
+    hidePlayablesNavigation: true
   }, result => {
     enabledfiltering = result.enabledFiltering !== false;
     enableddebug = result.enabledDebug === true;
@@ -627,7 +654,7 @@
     const settingKeys = [
       "useCustomRules", "minAgeHours", "maxAgeDays", "maxViewsPerDay",
       "relativeMedianFraction", "filterVods", "enabledShortsFiltering",
-      "shortsStrictness", "hideShortsNavigation", "livestreamPolicy", "livestreamWhitelist", "channelWhitelist"
+      "shortsStrictness", "hideShortsNavigation", "hidePlayablesNavigation", "livestreamPolicy", "livestreamWhitelist", "channelWhitelist"
     ];
     if (settingKeys.some(key => changes[key])) {
       chrome.storage.local.get({
@@ -639,6 +666,7 @@
         enabledShortsFiltering: false,
         shortsStrictness: 1,
         hideShortsNavigation: false,
+        hidePlayablesNavigation: true,
         livestreamPolicy: 1,
         livestreamWhitelist: [],
         channelWhitelist: []
@@ -692,6 +720,7 @@
       getShortsSidebarShelves,
       getShortsSearchFilter,
       getShortsNavigationLinks,
+      getPlayablesNavigationLinks,
       applyShortsFiltering,
       median,
       evaluate,
