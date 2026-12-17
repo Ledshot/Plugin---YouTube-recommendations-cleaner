@@ -1,51 +1,88 @@
 # YouTube Recommendation Cleaner
 
-Version 3.261217.1 — an early test build for Chrome (Manifest V3).
+Version 3.261217.1 — a Chrome extension built with Manifest V3.
 
-## What it does
+YouTube Recommendation Cleaner adds local controls for reducing low-performing recommendations and unwanted content across YouTube's Homepage, Subscriptions feed, search results, and watch page.
 
-On YouTube watch pages, the extension checks recommendations in the right-hand sidebar. It hides a recommendation only when all of the following are true:
+## Features
 
-- Its age is between 1 hours and 14 days. (was initially 6hrs but too many vids were newer than that.)
-- Its estimated view rate is below 1500 views per day.
-- Its view rate is below 15% of the median view rate of the other eligible sidebar recommendations.
+### Watch-next performance filtering
 
-The extension does not contact an external service. It reads the view-count and publication-age text already displayed by YouTube.
+On YouTube watch pages, the extension can hide low-performing recommendations in the right-hand sidebar. Custom rules are optional; built-in defaults are:
 
-## Install in Chrome
+- Video age: 1 hour to 14 days
+- Absolute performance: fewer than 1,500 estimated views per day
+- Relative performance: fewer than 15% of the median estimated views-per-day of peer recommendations
 
-1. Extract `YouTubeRecommendationCleaner.zip` to a normal folder.
-2. Open `chrome://extensions`.
-3. Turn on **Developer mode**.
+A sidebar recommendation is hidden only when it is within the configured age range and falls below both performance thresholds. The extension requires at least three eligible, parseable recommendations before it has enough peers for the median comparison.
+
+Filtering is enabled by default and can be turned on or off from the extension popup.
+
+### Livestream and VOD controls
+
+- Choose whether livestreams are allowed on the Homepage and Subscriptions feed: allow all, subscribed channels, explicitly whitelisted channels, or block all.
+- Hide past livestream recordings (VODs) independently of the livestream policy.
+- Right-click a channel name on YouTube to add it to the shared channel whitelist.
+- Livestreams and their recordings are also excluded according to the Watch-next controls.
+
+### Shorts filtering
+
+Shorts filtering is optional and can be enabled in the popup. Its levels are cumulative:
+
+1. Hide Shorts in video-page sidebars.
+2. Also hide the Shorts search filter and Shorts sections in search results.
+3. Also hide Shorts sections in the Subscriptions feed.
+4. Also hide Shorts sections on the Homepage.
+
+Channels in the shared whitelist can be allowed separately for Shorts and livestreams. The popup can also hide the Shorts navigation link.
+
+### Other controls
+
+- Hide the YouTube Playables navigation entry.
+- Use light, dark, or system appearance in the popup.
+- Enable developer mode for `[Recommendation Cleaner]` console logging.
+- Save and restore custom filtering rules with `chrome.storage.local`.
+
+## Installation
+
+1. Download or clone this repository.
+2. Open `chrome://extensions` in Chrome.
+3. Enable **Developer mode**.
 4. Select **Load unpacked**.
-5. Choose the extracted `YouTubeRecommendationCleaner` folder.
-6. Open a YouTube watch page and refresh it once.
+5. Choose the `YouTubeRecommendationCleaner` directory from this repository.
+6. Open YouTube and use the extension popup to configure filtering.
 
-To share with colleagues, send them the ZIP. They can extract it and follow the same steps. For wider distribution, publish it through the Chrome Web Store.
+After updating a local copy, return to `chrome://extensions` and use the extension's **Reload** control, then refresh open YouTube tabs.
 
-## Test and troubleshoot
+## Configuration
 
-- Open a YouTube watch page with several recommendations.
-- Click the extension icon to turn filtering on or off.
-- Open Chrome DevTools (F12), select Console, and look for messages beginning `[Recommendation Cleaner]`.
-- If no videos are hidden, it may simply mean none meet the rules, or YouTube has changed its page markup.
+Open the extension icon and use the tabs for Livestreams, Shorts, and Watch next. Open the gear icon for appearance, navigation, and developer settings.
 
-## Current limitations
+Custom Watch-next rules can be adjusted for:
 
-- This is an initial prototype. YouTube's DOM and displayed metadata can change.
-- It relies on the age and view-count text rendered by YouTube. If YouTube abbreviates or localises that text in an unexpected way, a card may not be evaluated.
-- Videos younger than 6 hours or older than 14 days are not evaluated.
-- At least three eligible recommendations are required for a meaningful peer comparison.
-- It does not attempt to identify AI-generated thumbnails.
-- The thresholds are fixed in `content.js` for this first test build.
+- Minimum and maximum video age
+- Maximum estimated views per day
+- Percentage of the peer median
 
-## Tuning
+Custom rules do not replace the independent livestream, VOD, or Shorts preferences.
 
-Edit the `CONFIG` object near the top of `content.js`:
+## Limitations
 
-- `minAgeHours`
-- `maxAgeDays`
-- `maxViewsPerDay`
-- `relativeMedianFraction`
+- YouTube can change its DOM, metadata text, or card layout, so some cards may not be detected or evaluated.
+- View counts and publication ages depend on text currently rendered by YouTube. Localized or abbreviated metadata may not parse.
+- The plugin does not contact an external filtering service; it reads visible YouTube metadata and stores settings locally in Chrome.
+- Estimated views-per-day and peer comparisons are heuristic, not a definitive measure of video quality or relevance.
+- Shorts and livestream whitelisting require a recognizable channel link or channel ID.
+- This extension is not published through the Chrome Web Store.
 
-After editing, return to `chrome://extensions` and click the extension's reload icon, then refresh the YouTube tab.
+## Development
+
+The extension source is in `YouTubeRecommendationCleaner/`. Content-script behavior is implemented in `content.js`, while `popup.html`, `popup.css`, and `popup.js` provide the settings interface.
+
+Run the unit tests from the extension directory:
+
+```bash
+cd YouTubeRecommendationCleaner
+npm install
+npm test
+```
