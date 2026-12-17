@@ -15,7 +15,41 @@
         <h1>Recommendation Cleaner</h1>
         <p>YouTube feed and watch-page filtering</p>
       </div>
+      <button id="open-settings" class="settings-button" type="button" aria-label="Open settings" title="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M19.14 12.94a7.9 7.9 0 0 0 .05-.94 7.9 7.9 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.3 7.3 0 0 0-1.63-.94l-.36-2.54A.49.49 0 0 0 13.89 2h-3.78a.49.49 0 0 0-.49.42L9.26 4.96c-.59.23-1.14.55-1.63.94l-2.39-.96a.5.5 0 0 0-.61.22L2.71 8.48a.5.5 0 0 0 .12.64l2.03 1.58a7.9 7.9 0 0 0-.05.94c0 .32.02.63.05.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .61.22l2.39-.96c.49.39 1.04.71 1.63.94l.36 2.54a.49.49 0 0 0 .49.42h3.78a.49.49 0 0 0 .49-.42l.36-2.54c.59-.23 1.14-.55 1.63-.94l2.39.96a.5.5 0 0 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>
+        </svg>
+      </button>
     </header>
+
+    <section id="settings-window" class="settings-window" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+      <div class="settings-backdrop" data-close-settings></div>
+      <div class="settings-dialog">
+        <div class="settings-dialog-header">
+          <h2 id="settings-title">Settings</h2>
+          <button id="close-settings" class="settings-close" type="button" aria-label="Close settings">×</button>
+        </div>
+        <section class="misc-settings" aria-labelledby="misc-settings-title">
+          <h3 id="misc-settings-title">Miscellaneous</h3>
+          <div class="setting theme-setting">
+            <label for="theme-preference">Appearance</label>
+            <select id="theme-preference">
+              <option value="system">System default</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </div>
+          <section class="toggle-row debug-row settings-debug-row">
+            <div><strong>Developer mode</strong><span class="status-debug">Loading…</span></div>
+            <label class="switch" aria-label="Enable developer mode"><input class="enabled-debug" type="checkbox"><span class="switch-track"></span></label>
+          </section>
+        </section>
+        <div class="settings-watermark">
+          <img class="footer-logo" src="assets/panda-logo.svg" alt="" aria-hidden="true">
+          <span>C. Sanderson</span>
+        </div>
+      </div>
+    </section>
 
     <nav class="tabs" role="tablist" aria-label="YouTube sections">
       <button class="tab-button active" id="tab-livestreams" type="button" role="tab" aria-selected="true" aria-controls="panel-livestreams" data-tab="livestreams">Livestreams</button>
@@ -57,10 +91,6 @@
           </ul>
         </div>
       </details>
-      <section class="toggle-row debug-row">
-        <div><strong>Developer mode</strong><span class="status-debug">Loading…</span></div>
-        <label class="switch" aria-label="Enable developer mode"><input class="enabled-debug" type="checkbox"><span class="switch-track"></span></label>
-      </section>
     </section>
 
     <section class="tab-panel" id="panel-watch-next" role="tabpanel" aria-labelledby="tab-watch-next">
@@ -123,17 +153,6 @@
       </fieldset>
     </section>
 
-    <section class="toggle-row debug-row">
-      <div>
-        <strong>Developer mode</strong>
-        <span class="status-debug">Loading…</span>
-      </div>
-      <label class="switch" aria-label="Enable developer mode">
-        <input class="enabled-debug" type="checkbox">
-        <span class="switch-track"></span>
-      </label>
-    </section>
-
     <p class="note">A video is hidden only when it meets both performance thresholds. Changes apply automatically on YouTube.</p>
     </section>
 
@@ -187,10 +206,6 @@
     </section>
 
     <footer>
-      <div class="footer-brand">
-        <img class="footer-logo" src="assets/panda-logo.svg" alt="" aria-hidden="true">
-        <span>C. Sanderson</span>
-      </div>
       <span class="footer-version">Version 1.261216.7 · Local filtering only</span>
     </footer>
 
