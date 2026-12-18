@@ -39,6 +39,7 @@ function makeCard({ views = "100 views", age = "2 days ago", badge = "" } = {}) 
 
 beforeEach(async () => {
   vi.useFakeTimers();
+  document.getElementById("yt-recommendation-cleaner-channel-menu")?.remove();
   document.body.innerHTML = "";
   delete globalThis.__YT_RECOMMENDATION_CLEANER_TEST_API__;
   await vi.resetModules();
@@ -233,9 +234,60 @@ describe("livestream policy and whitelist", () => {
     expect(api.addWhitelistedChannel(channel)).toBe(true);
     expect(api.addWhitelistedChannel(channel)).toBe(false);
     expect(api.CONFIG.channelWhitelist).toEqual([{ ...channel, shorts: true, livestreams: true }]);
-    expect(chrome.storage.local.set).toHaveBeenCalledWith({ channelWhitelist: [{ ...channel, shorts: true, livestreams: true }] });
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({ channelWhitelist: [{ ...channel, shorts: true, livestreams: true }], livestreamWhitelist: [{ ...channel, shorts: true, livestreams: true }] });
   });
 
+
+  it("offers a remove action when right-clicking an already-whitelisted channel", () => {
+    api.CONFIG.channelWhitelist = [
+      { channelId: "UCabc123", channelName: "Example Channel", shorts: true, livestreams: true }
+    ];
+    const card = addChannelCard();
+    document.body.append(card);
+    const channelLink = card.querySelector("a[href]");
+    const event = new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      clientX: 30,
+      clientY: 30
+    });
+
+    channelLink.dispatchEvent(event);
+
+    const menu = document.getElementById("yt-recommendation-cleaner-channel-menu");
+    expect(menu.querySelector('[data-action="add"]').hidden).toBe(true);
+    expect(menu.querySelector('[data-action="remove"]').hidden).toBe(false);
+    menu.querySelector('[data-action="remove"]').click();
+    expect(api.CONFIG.channelWhitelist).toEqual([]);
+  });
+
+  it("removes a channel from both feed whitelists and persists the change", () => {
+    api.CONFIG.channelWhitelist = [
+      { channelId: "UCremove", channelName: "Remove me", shorts: true, livestreams: true },
+      { channelId: "UCkeep", channelName: "Keep me", shorts: true, livestreams: false }
+    ];
+    expect(api.removeWhitelistedChannel("UCremove")).toBe(true);
+    expect(api.CONFIG.channelWhitelist).toEqual([
+      { channelId: "UCkeep", channelName: "Keep me", shorts: true, livestreams: false }
+    ]);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      channelWhitelist: [{ channelId: "UCkeep", channelName: "Keep me", shorts: true, livestreams: false }],
+      livestreamWhitelist: [{ channelId: "UCkeep", channelName: "Keep me", shorts: true, livestreams: false }]
+    });
+    expect(api.removeWhitelistedChannel("UCmissing")).toBe(false);
+  });
+
+  it("persists an empty legacy whitelist when the final channel is removed", () => {
+    api.CONFIG.channelWhitelist = [
+      { channelId: "UClast", channelName: "Last channel", shorts: true, livestreams: true }
+    ];
+
+    expect(api.removeWhitelistedChannel("UClast")).toBe(true);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      channelWhitelist: [],
+      livestreamWhitelist: []
+    });
+  });
 
   it("enables a channel for both feeds when added from either feed", () => {
     const channel = { channelId: "UCshorts", channelName: "Shorts Channel" };
