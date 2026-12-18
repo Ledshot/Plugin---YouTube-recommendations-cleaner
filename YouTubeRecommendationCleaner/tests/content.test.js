@@ -237,6 +237,21 @@ describe("livestream policy and whitelist", () => {
   });
 
 
+  it("removes a channel from both feed whitelists and persists the change", () => {
+    api.CONFIG.channelWhitelist = [
+      { channelId: "UCremove", channelName: "Remove me", shorts: true, livestreams: true },
+      { channelId: "UCkeep", channelName: "Keep me", shorts: true, livestreams: false }
+    ];
+    expect(api.removeWhitelistedChannel("UCremove")).toBe(true);
+    expect(api.CONFIG.channelWhitelist).toEqual([
+      { channelId: "UCkeep", channelName: "Keep me", shorts: true, livestreams: false }
+    ]);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      channelWhitelist: [{ channelId: "UCkeep", channelName: "Keep me", shorts: true, livestreams: false }]
+    });
+    expect(api.removeWhitelistedChannel("UCmissing")).toBe(false);
+  });
+
   it("enables a channel for both feeds when added from either feed", () => {
     const channel = { channelId: "UCshorts", channelName: "Shorts Channel" };
     expect(api.addWhitelistedChannel(channel)).toBe(true);
