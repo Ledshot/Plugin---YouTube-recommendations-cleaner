@@ -242,6 +242,7 @@ describe("livestream policy and whitelist", () => {
       { channelId: "UCabc123", channelName: "Example Channel", shorts: true, livestreams: true }
     ];
     const card = addChannelCard();
+    document.body.append(card);
     const channelLink = card.querySelector("a[href]");
     const event = new MouseEvent("contextmenu", {
       bubbles: true,
