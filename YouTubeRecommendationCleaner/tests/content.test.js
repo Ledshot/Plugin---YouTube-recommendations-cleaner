@@ -685,7 +685,7 @@ describe("evaluate", () => {
     return renderer;
   }
 
-  it.each(["/", "/feed/subscriptions", "/results"])
+  it.each(["/", "/feed/subscriptions", "/results"])(
     "hides VODs on the %s feed when the VOD filter is enabled",
     path => {
       const vodCard = addFeedCard(path, "Streamed 3 days ago");
