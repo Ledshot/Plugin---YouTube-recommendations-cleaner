@@ -270,9 +270,10 @@
       .join(" ");
   }
 
-  // Current livestreams are always excluded, independently of the VOD setting.
+  // Current livestreams and YouTube Stations share the Livestream policy.
+  // Stations use a distinct thumbnail badge rather than the usual LIVE badge.
   function isLiveStream(card) {
-    return /\blive\b/.test(getBadgeText(card));
+    return /\b(?:live|station)\b/.test(getBadgeText(card));
   }
 
   // Past livestream recordings can be included or excluded by the popup setting.
