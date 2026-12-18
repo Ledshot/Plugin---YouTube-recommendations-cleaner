@@ -678,14 +678,14 @@ describe("evaluate", () => {
 
   function addFeedCard(path, badge) {
     window.history.pushState({}, "", path);
-    const renderer = document.createElement("ytd-rich-item-renderer");
+    const renderer = document.createElement(path === "/results" ? "ytd-video-renderer" : "ytd-rich-item-renderer");
     const card = makeCard({ badge });
     renderer.append(card);
     document.body.append(renderer);
     return renderer;
   }
 
-  it.each(["/", "/feed/subscriptions"])(
+  it.each(["/", "/feed/subscriptions", "/results"])
     "hides VODs on the %s feed when the VOD filter is enabled",
     path => {
       const vodCard = addFeedCard(path, "Streamed 3 days ago");
