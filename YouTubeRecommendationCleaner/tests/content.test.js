@@ -39,6 +39,7 @@ function makeCard({ views = "100 views", age = "2 days ago", badge = "" } = {}) 
 
 beforeEach(async () => {
   vi.useFakeTimers();
+  document.getElementById("yt-recommendation-cleaner-channel-menu")?.remove();
   document.body.innerHTML = "";
   delete globalThis.__YT_RECOMMENDATION_CLEANER_TEST_API__;
   await vi.resetModules();
