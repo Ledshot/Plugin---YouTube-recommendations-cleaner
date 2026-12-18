@@ -41,10 +41,10 @@ const shortsPolicyDescription = document.getElementById("shorts-policy-descripti
 const hideShortsNavigation = document.getElementById("hide-shorts-navigation");
 
 const LIVESTREAM_LEVELS = [
-  { label: "Allow all", description: "Show current livestreams from every channel." },
-  { label: "Subscribed", description: "Allow current livestreams from channels shown in your YouTube subscriptions list." },
-  { label: "Whitelist", description: "Allow current livestreams only from channels you have explicitly whitelisted." },
-  { label: "Block all", description: "Hide all current livestreams in the Homepage and Subscriptions feed." }
+  { label: "Allow all", description: "Show current livestreams and Stations from every channel." },
+  { label: "Subscribed", description: "Allow current livestreams and Stations from channels shown in your YouTube subscriptions list." },
+  { label: "Whitelist", description: "Allow current livestreams and Stations only from channels you have explicitly whitelisted." },
+  { label: "Block all", description: "Hide all current livestreams and Stations in the Homepage and Subscriptions feed." }
 ];
 
 const SHORTS_POLICY_LEVELS = [

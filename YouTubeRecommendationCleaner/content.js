@@ -265,14 +265,16 @@
     return [...card.querySelectorAll("badge-shape, yt-thumbnail-badge-view-model")]
       .map(badge => (
         (badge.innerText || "") + " " +
+        (badge.querySelector(".ytBadgeShapeText")?.textContent || "") + " " +
         (badge.getAttribute("aria-label") || "")
       ).toLowerCase())
       .join(" ");
   }
 
-  // Current livestreams are always excluded, independently of the VOD setting.
+  // Current livestreams and YouTube Stations share the Livestream policy.
+  // Stations use a distinct thumbnail badge rather than the usual LIVE badge.
   function isLiveStream(card) {
-    return /\blive\b/.test(getBadgeText(card));
+    return /\b(?:live|station)\b/.test(getBadgeText(card));
   }
 
   // Past livestream recordings can be included or excluded by the popup setting.
@@ -324,7 +326,7 @@
   }
 
   function isFeedPage() {
-    return location.pathname === "/" || location.pathname === "/feed/subscriptions";
+    return location.pathname === "/" || location.pathname === "/feed/subscriptions" || location.pathname === "/results";
   }
 
   function getFeedCards() {
@@ -345,7 +347,7 @@
 
       if (isLiveStream(card) && !isLivestreamAllowed(card)) {
         card.classList.add(HIDDEN_CLASS);
-        debugLog("Hid current livestream from feed", getCardChannel(card));
+        debugLog("Hid current livestream or Station from feed", getCardChannel(card));
       } else if (CONFIG.filterVods && isVod(card)) {
         card.classList.add(HIDDEN_CLASS);
         debugLog("Hid past livestream VOD from feed");
@@ -546,7 +548,7 @@
     const comparisonCards = cards.filter(card => {
       if (isLiveStream(card)) {
         card.classList.add(HIDDEN_CLASS);
-        debugLog("Hid current livestream");
+        debugLog("Hid current livestream or Station");
         return false;
       }
 

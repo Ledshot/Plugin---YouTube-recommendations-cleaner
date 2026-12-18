@@ -20,7 +20,7 @@ Filtering is enabled by default and can be turned on or off from the extension p
 
 ### Livestream and VOD controls
 
-- Choose whether livestreams are allowed on the Homepage and Subscriptions feed: allow all, subscribed channels, explicitly whitelisted channels, or block all.
+- Choose whether livestreams and YouTube Stations are allowed in YouTube search results, the Homepage, and the Subscriptions feed: allow all, subscribed channels, explicitly whitelisted channels, or block all.
 - Hide past livestream recordings (VODs) independently of the livestream policy.
 - Right-click a channel name on YouTube to add it to the shared channel whitelist.
 - Livestreams and their recordings are also excluded according to the Watch-next controls.

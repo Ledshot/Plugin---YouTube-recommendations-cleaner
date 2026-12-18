@@ -101,8 +101,19 @@ describe("card classification", () => {
     expect(api.getBadgeText(card)).toContain("live");
   });
 
-  it("identifies current livestreams", () => {
+  it("identifies current livestreams and Stations", () => {
     expect(api.isLiveStream(makeCard({ badge: "LIVE" }))).toBe(true);
+    expect(api.isLiveStream(makeCard({ badge: "STATION" }))).toBe(true);
+
+    const stationCard = document.createElement("yt-lockup-view-model");
+    const stationBadge = document.createElement("badge-shape");
+    const stationLabel = document.createElement("div");
+    stationLabel.className = "ytBadgeShapeText";
+    stationLabel.textContent = "STATION";
+    stationBadge.append(stationLabel);
+    stationCard.append(stationBadge);
+    expect(api.isLiveStream(stationCard)).toBe(true);
+
     expect(api.isLiveStream(makeCard({ badge: "2:15" }))).toBe(false);
   });
 
@@ -667,14 +678,14 @@ describe("evaluate", () => {
 
   function addFeedCard(path, badge) {
     window.history.pushState({}, "", path);
-    const renderer = document.createElement("ytd-rich-item-renderer");
+    const renderer = document.createElement(path === "/results" ? "ytd-video-renderer" : "ytd-rich-item-renderer");
     const card = makeCard({ badge });
     renderer.append(card);
     document.body.append(renderer);
     return renderer;
   }
 
-  it.each(["/", "/feed/subscriptions"])(
+  it.each(["/", "/feed/subscriptions", "/results"])(
     "hides VODs on the %s feed when the VOD filter is enabled",
     path => {
       const vodCard = addFeedCard(path, "Streamed 3 days ago");
@@ -710,6 +721,29 @@ describe("evaluate", () => {
       expect(liveCard.classList.contains(api.HIDDEN_CLASS)).toBe(true);
     }
   );
+
+  it.each(["/", "/feed/subscriptions"])(
+    "blocks Stations on the %s feed using the Livestream policy",
+    path => {
+      const stationCard = addFeedCard(path, "STATION");
+      api.CONFIG.livestreamPolicy = 1;
+      api.CONFIG.filterVods = false;
+
+      api.evaluate();
+
+      expect(stationCard.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    }
+  );
+
+  it("allows a Station when the Livestream policy is set to allow all", () => {
+    const stationCard = addFeedCard("/", "STATION");
+    api.CONFIG.livestreamPolicy = 4;
+    api.CONFIG.filterVods = false;
+
+    api.evaluate();
+
+    expect(stationCard.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
 
   it("allows a whitelisted livestream on the feed without changing VOD filtering", () => {
     const liveCard = addFeedCard("/", "LIVE");
