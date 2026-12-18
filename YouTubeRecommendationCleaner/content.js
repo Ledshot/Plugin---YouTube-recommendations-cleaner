@@ -122,7 +122,7 @@
     const entry = existing ? { ...existing, shorts: true, livestreams: true } : { channelId: channel.channelId, channelName: channel.channelName, shorts: true, livestreams: true };
     CONFIG.channelWhitelist = [...CONFIG.channelWhitelist.filter(item => item.channelId !== channel.channelId), entry];
     CONFIG.livestreamWhitelist = CONFIG.channelWhitelist;
-    chrome.storage.local.set({ channelWhitelist: CONFIG.channelWhitelist });
+    chrome.storage.local.set({ channelWhitelist: CONFIG.channelWhitelist, livestreamWhitelist: CONFIG.channelWhitelist });
     return true;
   }
 
@@ -133,7 +133,7 @@
     if (updated.length === CONFIG.channelWhitelist.length) return false;
     CONFIG.channelWhitelist = updated;
     CONFIG.livestreamWhitelist = updated;
-    chrome.storage.local.set({ channelWhitelist: updated });
+    chrome.storage.local.set({ channelWhitelist: updated, livestreamWhitelist: updated });
     return true;
   }
   function isShortsChannelAllowed(card) {
