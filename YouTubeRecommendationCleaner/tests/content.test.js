@@ -253,7 +253,7 @@ describe("livestream policy and whitelist", () => {
     channelLink.dispatchEvent(event);
 
     const menu = document.getElementById("yt-recommendation-cleaner-channel-menu");
-    expect(menu.textContent).toContain("Already whitelisted");
+    expect(menu.querySelector('[data-action="add"]').hidden).toBe(true);
     expect(menu.querySelector('[data-action="remove"]').hidden).toBe(false);
     menu.querySelector('[data-action="remove"]').click();
     expect(api.CONFIG.channelWhitelist).toEqual([]);
