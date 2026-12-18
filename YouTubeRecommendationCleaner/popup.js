@@ -49,6 +49,11 @@ const SHORTS_POLICY_LEVELS = [
   { label: "Block all", description: "Hide Shorts from every channel." }
 ];
 
+// Persist the same policy values consumed by the content script:
+// 4=Allow all, 2=Subscribed, 3=Whitelist, 1=Block all.
+const SHORTS_POLICY_STORAGE_VALUES = [4, 2, 3, 1];
+const SHORTS_POLICY_SLIDER_VALUES = { 4: 1, 2: 2, 3: 3, 1: 4 };
+
 const DEFAULTS = {
   enabledFiltering: true,
   enabledDebug: false,
@@ -265,7 +270,7 @@ function loadSettings(settings) {
   shortsFiltering.checked = settings.enabledShortsFiltering === true;
   hideShortsNavigation.checked = settings.hideShortsNavigation === true;
   const storedShortsPolicy = Math.max(1, Math.min(4, Math.round(Number(settings.shortsPolicy) || 1)));
-  shortsPolicy.value = 5 - storedShortsPolicy;
+  shortsPolicy.value = SHORTS_POLICY_SLIDER_VALUES[storedShortsPolicy];
   updateShortsFilteringState(shortsFiltering.checked);
   updateShortsPolicy();
 
@@ -321,7 +326,7 @@ shortsFiltering.addEventListener("change", () => {
 
 shortsPolicy.addEventListener("input", () => {
   const value = Number(shortsPolicy.value);
-  chrome.storage.local.set({ shortsPolicy: 5 - value });
+  chrome.storage.local.set({ shortsPolicy: SHORTS_POLICY_STORAGE_VALUES[value - 1] });
   updateShortsPolicy();
 });
 
