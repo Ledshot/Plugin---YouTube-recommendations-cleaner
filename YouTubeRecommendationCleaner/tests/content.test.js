@@ -241,6 +241,7 @@ describe("livestream policy and whitelist", () => {
     const channel = { channelId: "UCshorts", channelName: "Shorts Channel" };
     expect(api.addWhitelistedChannel(channel)).toBe(true);
     expect(api.CONFIG.channelWhitelist).toEqual([{ ...channel, shorts: true, livestreams: true }]);
+    api.CONFIG.shortsPolicy = 3;
     expect(api.isShortsChannelAllowed(addChannelCard("/channel/UCshorts"))).toBe(true);
   });
 
@@ -250,6 +251,11 @@ describe("livestream policy and whitelist", () => {
     ])).toEqual([
       { channelId: "UC1", channelName: "Channel", shorts: false, livestreams: true }
     ]);
+  });
+
+  it("applies the saved Shorts channel policy", () => {
+    api.applySettings({ shortsPolicy: 3 });
+    expect(api.CONFIG.shortsPolicy).toBe(3);
   });
 
   it("migrates legacy livestream whitelist entries as enabled for both feeds", () => {
