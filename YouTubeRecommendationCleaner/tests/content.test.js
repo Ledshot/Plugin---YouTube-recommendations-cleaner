@@ -237,6 +237,28 @@ describe("livestream policy and whitelist", () => {
   });
 
 
+  it("offers a remove action when right-clicking an already-whitelisted channel", () => {
+    api.CONFIG.channelWhitelist = [
+      { channelId: "UCabc123", channelName: "Example Channel", shorts: true, livestreams: true }
+    ];
+    const card = addChannelCard();
+    const channelLink = card.querySelector("a[href]");
+    const event = new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      clientX: 30,
+      clientY: 30
+    });
+
+    channelLink.dispatchEvent(event);
+
+    const menu = document.getElementById("yt-recommendation-cleaner-channel-menu");
+    expect(menu.textContent).toContain("Already whitelisted");
+    expect(menu.querySelector('[data-action="remove"]').hidden).toBe(false);
+    menu.querySelector('[data-action="remove"]').click();
+    expect(api.CONFIG.channelWhitelist).toEqual([]);
+  });
+
   it("removes a channel from both feed whitelists and persists the change", () => {
     api.CONFIG.channelWhitelist = [
       { channelId: "UCremove", channelName: "Remove me", shorts: true, livestreams: true },
