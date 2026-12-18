@@ -125,6 +125,17 @@
     chrome.storage.local.set({ channelWhitelist: CONFIG.channelWhitelist });
     return true;
   }
+
+  function removeWhitelistedChannel(channel) {
+    const channelId = typeof channel === "string" ? channel : channel?.channelId;
+    if (!channelId) return false;
+    const updated = CONFIG.channelWhitelist.filter(entry => entry.channelId !== channelId);
+    if (updated.length === CONFIG.channelWhitelist.length) return false;
+    CONFIG.channelWhitelist = updated;
+    CONFIG.livestreamWhitelist = updated;
+    chrome.storage.local.set({ channelWhitelist: updated });
+    return true;
+  }
   function isShortsChannelAllowed(card) {
     const policy = CONFIG.shortsPolicy;
     if (policy === 4) return true;
@@ -140,24 +151,44 @@
     if (!menu) {
       menu = document.createElement("div");
       menu.id = "yt-recommendation-cleaner-channel-menu";
-      menu.textContent = "Whitelist channel";
       Object.assign(menu.style, {
         position: "fixed", zIndex: "999999", display: "none",
-        padding: "10px 14px", borderRadius: "8px", background: "#282828",
-        color: "#fff", font: "13px Arial, sans-serif", cursor: "pointer",
+        minWidth: "190px", padding: "5px", borderRadius: "8px",
+        background: "#282828", color: "#fff", font: "13px Arial, sans-serif",
         boxShadow: "0 2px 8px rgba(0,0,0,.35)"
       });
+      const addOption = document.createElement("button");
+      addOption.type = "button";
+      addOption.dataset.action = "add";
+      addOption.textContent = "Whitelist channel for Shorts & Livestreams";
+      const removeOption = document.createElement("button");
+      removeOption.type = "button";
+      removeOption.dataset.action = "remove";
+      removeOption.textContent = "Remove whitelist";
+      [addOption, removeOption].forEach(button => Object.assign(button.style, {
+        display: "block", width: "100%", padding: "9px 10px", border: "0",
+        borderRadius: "5px", color: "inherit", background: "transparent",
+        font: "inherit", textAlign: "left", cursor: "pointer"
+      }));
+      menu.append(addOption, removeOption);
       document.documentElement.append(menu);
-      menu.addEventListener("click", () => {
-        if (menu._channel) {
-          const added = addWhitelistedChannel(menu._channel);
-          menu.textContent = added ? "Channel whitelisted" : "Already whitelisted";
-          setTimeout(() => { menu.style.display = "none"; }, 700);
-          scheduleEvaluation();
-        }
+      menu.addEventListener("click", event => {
+        const action = event.target.closest("button[data-action]")?.dataset.action;
+        if (!action || !menu._channel) return;
+        if (action === "add") addWhitelistedChannel(menu._channel);
+        if (action === "remove") removeWhitelistedChannel(menu._channel);
+        menu.style.display = "none";
+        scheduleEvaluation();
+      });
+      menu.addEventListener("mouseover", event => {
+        const button = event.target.closest("button[data-action]");
+        if (button) button.style.background = "#3f3f3f";
+      });
+      menu.addEventListener("mouseout", event => {
+        const button = event.target.closest("button[data-action]");
+        if (button) button.style.background = "transparent";
       });
     }
-
     document.addEventListener("contextmenu", event => {
       const link = event.target.closest?.('a[href]');
       const channel = getChannelIdentity(link);
@@ -167,10 +198,25 @@
       }
       event.preventDefault();
       menu._channel = channel;
-      menu.textContent = CONFIG.channelWhitelist.some(entry => entry.channelId === channel.channelId && entry.shorts && entry.livestreams)
-        ? "Already whitelisted" : "Whitelist channel for Shorts & Livestreams";
-      menu.style.left = `${Math.min(event.clientX, window.innerWidth - 190)}px`;
-      menu.style.top = `${Math.min(event.clientY, window.innerHeight - 45)}px`;
+      const whitelisted = CONFIG.channelWhitelist.some(entry => entry.channelId === channel.channelId);
+      const addOption = menu.querySelector('[data-action="add"]');
+      const removeOption = menu.querySelector('[data-action="remove"]');
+      addOption.hidden = whitelisted;
+      removeOption.hidden = !whitelisted;
+      if (whitelisted) {
+        let status = menu.querySelector('[data-action="already"]');
+        if (!status) {
+          status = document.createElement("div");
+          status.dataset.action = "already";
+          status.textContent = "Already whitelisted";
+          Object.assign(status.style, { padding: "8px 10px", color: "#bdbdbd", font: "inherit" });
+          menu.insertBefore(status, removeOption);
+        }
+      } else {
+        menu.querySelector('[data-action="already"]')?.remove();
+      }
+      menu.style.left = `${Math.max(4, Math.min(event.clientX, window.innerWidth - 205))}px`;
+      menu.style.top = `${Math.max(4, Math.min(event.clientY, window.innerHeight - 90))}px`;
       menu.style.display = "block";
     });
     document.addEventListener("click", event => {
@@ -685,6 +731,7 @@
       getSubscribedChannelIds,
       isLivestreamAllowed,
       addWhitelistedChannel,
+      removeWhitelistedChannel,
       isShortsChannelAllowed,
       isShortsUrl,
       hasShortsLink,
