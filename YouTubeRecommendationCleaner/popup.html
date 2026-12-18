@@ -174,20 +174,20 @@
           <span id="shorts-filtering-status">Off — Shorts are unchanged</span>
         </div>
         <label class="switch" aria-label="Enable Shorts filtering">
-          <input id="enabled-shorts-filtering" type="checkbox" aria-controls="shorts-strictness-controls">
+          <input id="enabled-shorts-filtering" type="checkbox" aria-controls="shorts-policy-controls">
           <span class="switch-track"></span>
         </label>
       </section>
 
-      <fieldset id="shorts-strictness-controls" class="shorts-settings" disabled hidden>
+      <fieldset id="shorts-policy-controls" class="shorts-settings" disabled hidden>
         <div class="setting">
           <div class="setting-heading">
-            <label for="shorts-strictness">Filtering strictness</label>
-            <strong id="shorts-strictness-value">1 — Sidebar</strong>
+            <label for="shorts-policy">Shorts filtering</label>
+            <strong id="shorts-policy-value">4 — Block all</strong>
           </div>
-          <input id="shorts-strictness" class="single-range" type="range" min="1" max="4" step="1" value="1">
-          <div class="range-labels"><span>Sidebar</span><span>Search</span><span>Subscriptions</span><span>Homepage</span></div>
-          <p id="shorts-strictness-description" class="hint">Remove Shorts from video-page sidebars.</p>
+          <input id="shorts-policy" class="single-range" type="range" min="1" max="4" step="1" value="4">
+          <div class="range-labels"><span>Allow all</span><span>Subscribed</span><span>Whitelist</span><span>Block all</span></div>
+          <p id="shorts-policy-description" class="hint">Hide all Shorts from every channel.</p>
         </div>
       </fieldset>
 
@@ -212,7 +212,7 @@
           <ul id="shorts-whitelist" class="whitelist-list" aria-live="polite"><li class="whitelist-empty">No channels whitelisted yet.</li></ul>
         </div>
       </details>
-      <p class="note">Filtering is disabled by default. Each strictness level includes all levels to its left.</p>
+      <p class="note">Filtering is disabled by default. The selected policy controls which channels can appear in Shorts across YouTube.</p>
     </section>
 
     <footer>
