@@ -326,7 +326,7 @@
   }
 
   function isFeedPage() {
-    return location.pathname === "/" || location.pathname === "/feed/subscriptions";
+    return location.pathname === "/" || location.pathname === "/feed/subscriptions" || location.pathname === "/results";
   }
 
   function getFeedCards() {
