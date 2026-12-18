@@ -24,6 +24,11 @@ const livestreamWhitelistList = document.getElementById("livestream-whitelist");
 const livestreamWhitelistCount = document.getElementById("whitelist-count");
 const shortsWhitelistList = document.getElementById("shorts-whitelist");
 const shortsWhitelistCount = document.getElementById("shorts-whitelist-count");
+const settingsWhitelistList = document.getElementById("settings-whitelist");
+const whitelistContextMenu = document.getElementById("whitelist-context-menu");
+const removeWhitelistContextButton = document.getElementById("remove-whitelist-context");
+let currentWhitelist = [];
+let contextMenuChannelId = null;
 const useCustomRules = document.getElementById("use-custom-rules");
 const customRuleControls = document.getElementById("custom-rule-controls");
 const customRulesStatus = document.getElementById("custom-rules-status");
@@ -201,6 +206,7 @@ function renderWhitelist(entries, feed) {
   channels.forEach(channel => {
     const item = document.createElement("li");
     item.className = "whitelist-item";
+    item.dataset.channelId = channel.channelId;
     const name = document.createElement("span");
     name.textContent = channel.channelName || channel.channelId;
     name.title = channel.channelId;
@@ -213,15 +219,77 @@ function renderWhitelist(entries, feed) {
     toggle.addEventListener("change", () => {
       const updated = channels.map(entry => entry.channelId === channel.channelId ? { ...entry, [feed]: toggle.checked } : entry)
         .filter(entry => entry.shorts || entry.livestreams);
-      chrome.storage.local.set({ channelWhitelist: updated });
-      renderWhitelist(updated, "livestreams");
-      renderWhitelist(updated, "shorts");
+      saveWhitelist(updated);
     });
     permission.append(toggle, document.createTextNode(feed === "shorts" ? "Shorts" : "Livestreams"));
     item.append(name, permission);
     list.append(item);
   });
 }
+
+function renderSettingsWhitelist(entries) {
+  settingsWhitelistList.replaceChildren();
+  if (!entries.length) {
+    const empty = document.createElement("li");
+    empty.className = "whitelist-empty";
+    empty.textContent = "No channels whitelisted yet.";
+    settingsWhitelistList.append(empty);
+    return;
+  }
+  entries.forEach(channel => {
+    const item = document.createElement("li");
+    item.className = "whitelist-item";
+    const name = document.createElement("span");
+    name.textContent = channel.channelName || channel.channelId;
+    name.title = channel.channelId;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "whitelist-remove";
+    remove.textContent = "Remove";
+    remove.setAttribute("aria-label", `Remove ${name.textContent} from whitelist`);
+    remove.addEventListener("click", () => {
+      saveWhitelist(currentWhitelist.filter(entry => entry.channelId !== channel.channelId));
+    });
+    item.append(name, remove);
+    settingsWhitelistList.append(item);
+  });
+}
+
+function saveWhitelist(entries) {
+  currentWhitelist = entries.filter(entry => entry.shorts || entry.livestreams);
+  chrome.storage.local.set({ channelWhitelist: currentWhitelist });
+  renderWhitelist(currentWhitelist, "livestreams");
+  renderWhitelist(currentWhitelist, "shorts");
+  renderSettingsWhitelist(currentWhitelist);
+}
+
+function showWhitelistContextMenu(event) {
+  const item = event.target.closest(".whitelist-item[data-channel-id]");
+  if (!item) return;
+  event.preventDefault();
+  contextMenuChannelId = item.dataset.channelId;
+  whitelistContextMenu.style.left = `${Math.max(4, Math.min(event.clientX, window.innerWidth - 155))}px`;
+  whitelistContextMenu.style.top = `${Math.max(4, Math.min(event.clientY, window.innerHeight - 42))}px`;
+  whitelistContextMenu.hidden = false;
+}
+
+[livestreamWhitelistList, shortsWhitelistList].forEach(list => {
+  list.addEventListener("contextmenu", showWhitelistContextMenu);
+});
+
+removeWhitelistContextButton.addEventListener("click", () => {
+  if (!contextMenuChannelId) return;
+  saveWhitelist(currentWhitelist.filter(entry => entry.channelId !== contextMenuChannelId));
+  contextMenuChannelId = null;
+  whitelistContextMenu.hidden = true;
+});
+
+document.addEventListener("click", event => {
+  if (!whitelistContextMenu.contains(event.target)) whitelistContextMenu.hidden = true;
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") whitelistContextMenu.hidden = true;
+});
 
 function updateShortsFilteringState(enabled) {
   shortsPolicyControls.hidden = !enabled;
@@ -266,8 +334,10 @@ function loadSettings(settings) {
   const channels = Array.isArray(settings.channelWhitelist) && (settings.channelWhitelist.length || !settings.livestreamWhitelist?.length)
     ? settings.channelWhitelist
     : (settings.livestreamWhitelist || []).map(channel => ({ ...channel, shorts: true, livestreams: true }));
-  renderWhitelist(channels, "livestreams");
-  renderWhitelist(channels, "shorts");
+  currentWhitelist = channels.filter(channel => channel.shorts || channel.livestreams);
+  renderWhitelist(currentWhitelist, "livestreams");
+  renderWhitelist(currentWhitelist, "shorts");
+  renderSettingsWhitelist(currentWhitelist);
   shortsFiltering.checked = settings.enabledShortsFiltering === true;
   hideShortsNavigation.checked = settings.hideShortsNavigation === true;
   const storedShortsPolicy = Math.max(1, Math.min(4, Math.round(Number(settings.shortsPolicy) || 1)));
