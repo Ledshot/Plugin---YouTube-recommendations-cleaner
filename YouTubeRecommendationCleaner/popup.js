@@ -55,6 +55,7 @@ const SHORTS_POLICY_STORAGE_VALUES = [4, 2, 3, 1];
 const SHORTS_POLICY_SLIDER_VALUES = { 4: 1, 2: 2, 3: 3, 1: 4 };
 
 const DEFAULTS = {
+  selectedPopupTab: "livestreams",
   enabledFiltering: true,
   enabledDebug: false,
   themePreference: "system",
