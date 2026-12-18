@@ -332,3 +332,9 @@ header { position: relative; padding-right: 38px; }
 :root[data-theme="dark"] .settings-watermark, :root[data-theme="dark"] .settings-watermark { border-color: var(--border); }
 
 :root[data-theme="dark"] .whitelist-summary span { color: #bdc1c6; background: #292a2d; border-color: #5f6368; }
+
+
+/* Keep the version alongside the settings watermark. */
+.settings-watermark { justify-content: space-between; }
+.settings-watermark-brand { display: flex; align-items: center; gap: 7px; }
+.settings-watermark .footer-version { margin-left: auto; }
