@@ -182,7 +182,8 @@ function renderWhitelist(entries, feed) {
   const channels = Array.isArray(entries) ? entries : [];
   const list = feed === "shorts" ? shortsWhitelistList : livestreamWhitelistList;
   const count = feed === "shorts" ? shortsWhitelistCount : livestreamWhitelistCount;
-  count.textContent = `${channels.length} ${channels.length === 1 ? "channel" : "channels"}`;
+  const enabledCount = channels.filter(channel => channel[feed] !== false).length;
+  count.textContent = `${enabledCount} of ${channels.length} channels`;
   list.replaceChildren();
   if (!channels.length) {
     const empty = document.createElement("li");
