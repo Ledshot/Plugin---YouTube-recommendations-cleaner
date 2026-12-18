@@ -25,6 +25,7 @@ const livestreamWhitelistCount = document.getElementById("whitelist-count");
 const shortsWhitelistList = document.getElementById("shorts-whitelist");
 const shortsWhitelistCount = document.getElementById("shorts-whitelist-count");
 const settingsWhitelistList = document.getElementById("settings-whitelist");
+const settingsWhitelistCount = document.getElementById("settings-whitelist-count");
 const whitelistContextMenu = document.getElementById("whitelist-context-menu");
 const removeWhitelistContextButton = document.getElementById("remove-whitelist-context");
 let currentWhitelist = [];
@@ -228,6 +229,7 @@ function renderWhitelist(entries, feed) {
 }
 
 function renderSettingsWhitelist(entries) {
+  settingsWhitelistCount.textContent = `${entries.length} ${entries.length === 1 ? "channel" : "channels"}`;
   settingsWhitelistList.replaceChildren();
   if (!entries.length) {
     const empty = document.createElement("li");

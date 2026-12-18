@@ -54,13 +54,18 @@
             <label class="switch" aria-label="Enable developer mode"><input class="enabled-debug" type="checkbox"><span class="switch-track"></span></label>
           </section>
         </section>
-        <section class="settings-whitelist" aria-labelledby="settings-whitelist-title">
-          <h3 id="settings-whitelist-title">Whitelisted channels</h3>
-          <p class="hint">Remove a channel from both Shorts and Livestreams.</p>
-          <ul id="settings-whitelist" class="whitelist-list" aria-live="polite">
-            <li class="whitelist-empty">No channels whitelisted yet.</li>
-          </ul>
-        </section>
+        <details class="settings-whitelist whitelist-dropdown">
+          <summary class="whitelist-summary">
+            <strong>Whitelisted channels</strong>
+            <span id="settings-whitelist-count">0 channels</span>
+          </summary>
+          <div class="whitelist-content">
+            <p class="hint">Remove a channel from both Shorts and Livestreams.</p>
+            <ul id="settings-whitelist" class="whitelist-list" aria-live="polite">
+              <li class="whitelist-empty">No channels whitelisted yet.</li>
+            </ul>
+          </div>
+        </details>
         <div class="settings-watermark">
           <img class="footer-logo" src="assets/panda-logo.svg" alt="" aria-hidden="true">
           <span>C. Sanderson</span>
