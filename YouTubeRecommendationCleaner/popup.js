@@ -29,10 +29,10 @@ const customRuleControls = document.getElementById("custom-rule-controls");
 const customRulesStatus = document.getElementById("custom-rules-status");
 const shortsFiltering = document.getElementById("enabled-shorts-filtering");
 const shortsFilteringStatus = document.getElementById("shorts-filtering-status");
-const shortsStrictnessControls = document.getElementById("shorts-strictness-controls");
-const shortsStrictness = document.getElementById("shorts-strictness");
-const shortsStrictnessValue = document.getElementById("shorts-strictness-value");
-const shortsStrictnessDescription = document.getElementById("shorts-strictness-description");
+const shortsPolicyControls = document.getElementById("shorts-policy-controls");
+const shortsPolicy = document.getElementById("shorts-policy");
+const shortsPolicyValue = document.getElementById("shorts-policy-value");
+const shortsPolicyDescription = document.getElementById("shorts-policy-description");
 const hideShortsNavigation = document.getElementById("hide-shorts-navigation");
 
 const LIVESTREAM_LEVELS = [
@@ -42,12 +42,17 @@ const LIVESTREAM_LEVELS = [
   { label: "Block all", description: "Hide all current livestreams in the Homepage and Subscriptions feed." }
 ];
 
-const SHORTS_LEVELS = [
-  { label: "Sidebar", description: "Remove Shorts from video-page sidebars." },
-  { label: "Search", description: "Also remove the Shorts search filter and Shorts sections from search results." },
-  { label: "Subscriptions", description: "Also remove Shorts sections from the subscriptions feed." },
-  { label: "Homepage", description: "Also remove Shorts sections from the YouTube homepage." }
+const SHORTS_POLICY_LEVELS = [
+  { label: "Allow all", description: "Show Shorts from every channel." },
+  { label: "Subscribed", description: "Allow Shorts only from channels shown in your YouTube subscriptions list." },
+  { label: "Whitelist", description: "Allow Shorts only from channels you have explicitly whitelisted." },
+  { label: "Block all", description: "Hide Shorts from every channel." }
 ];
+
+// Persist the same policy values consumed by the content script:
+// 4=Allow all, 2=Subscribed, 3=Whitelist, 1=Block all.
+const SHORTS_POLICY_STORAGE_VALUES = [4, 2, 3, 1];
+const SHORTS_POLICY_SLIDER_VALUES = { 4: 1, 2: 2, 3: 3, 1: 4 };
 
 const DEFAULTS = {
   enabledFiltering: true,
@@ -63,7 +68,7 @@ const DEFAULTS = {
   livestreamPolicy: 1,
   livestreamWhitelist: [],
   enabledShortsFiltering: false,
-  shortsStrictness: 1,
+  shortsPolicy: 1,
   hideShortsNavigation: false
 };
 
@@ -218,19 +223,19 @@ function renderWhitelist(entries, feed) {
 }
 
 function updateShortsFilteringState(enabled) {
-  shortsStrictnessControls.hidden = !enabled;
-  shortsStrictnessControls.disabled = !enabled;
+  shortsPolicyControls.hidden = !enabled;
+  shortsPolicyControls.disabled = !enabled;
   shortsFilteringStatus.textContent = enabled
     ? "On — Shorts filtering active"
     : "Off — Shorts are unchanged";
   shortsFilteringStatus.style.color = enabled ? "#188038" : "#5f6368";
 }
 
-function updateShortsStrictness() {
-  const level = Math.max(1, Math.min(4, Math.round(Number(shortsStrictness.value) || 1)));
-  const selected = SHORTS_LEVELS[level - 1];
-  shortsStrictnessValue.textContent = `${level} — ${selected.label}`;
-  shortsStrictnessDescription.textContent = selected.description;
+function updateShortsPolicy() {
+  const level = Math.max(1, Math.min(4, Math.round(Number(shortsPolicy.value) || 1)));
+  const selected = SHORTS_POLICY_LEVELS[level - 1];
+  shortsPolicyValue.textContent = `${level} — ${selected.label}`;
+  shortsPolicyDescription.textContent = selected.description;
 }
 
 function saveAgeRange() {
@@ -264,9 +269,10 @@ function loadSettings(settings) {
   renderWhitelist(channels, "shorts");
   shortsFiltering.checked = settings.enabledShortsFiltering === true;
   hideShortsNavigation.checked = settings.hideShortsNavigation === true;
-  shortsStrictness.value = Math.max(1, Math.min(4, Math.round(Number(settings.shortsStrictness) || 1)));
+  const storedShortsPolicy = Math.max(1, Math.min(4, Math.round(Number(settings.shortsPolicy) || 1)));
+  shortsPolicy.value = SHORTS_POLICY_SLIDER_VALUES[storedShortsPolicy];
   updateShortsFilteringState(shortsFiltering.checked);
-  updateShortsStrictness();
+  updateShortsPolicy();
 
   const minHours = Math.round(Math.max(0, Math.min(719, Number(settings.minAgeHours))));
   const maxHours = Math.round(Math.max(minHours + MIN_AGE_GAP_HOURS, Math.min(720, Number(settings.maxAgeDays) * 24)));
@@ -318,10 +324,10 @@ shortsFiltering.addEventListener("change", () => {
   updateShortsFilteringState(shortsFiltering.checked);
 });
 
-shortsStrictness.addEventListener("input", () => {
-  const value = Number(shortsStrictness.value);
-  chrome.storage.local.set({ shortsStrictness: value });
-  updateShortsStrictness();
+shortsPolicy.addEventListener("input", () => {
+  const value = Number(shortsPolicy.value);
+  chrome.storage.local.set({ shortsPolicy: SHORTS_POLICY_STORAGE_VALUES[value - 1] });
+  updateShortsPolicy();
 });
 
 hideShortsNavigation.addEventListener("change", () => {

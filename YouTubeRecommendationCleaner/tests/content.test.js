@@ -241,6 +241,7 @@ describe("livestream policy and whitelist", () => {
     const channel = { channelId: "UCshorts", channelName: "Shorts Channel" };
     expect(api.addWhitelistedChannel(channel)).toBe(true);
     expect(api.CONFIG.channelWhitelist).toEqual([{ ...channel, shorts: true, livestreams: true }]);
+    api.CONFIG.shortsPolicy = 3;
     expect(api.isShortsChannelAllowed(addChannelCard("/channel/UCshorts"))).toBe(true);
   });
 
@@ -250,6 +251,11 @@ describe("livestream policy and whitelist", () => {
     ])).toEqual([
       { channelId: "UC1", channelName: "Channel", shorts: false, livestreams: true }
     ]);
+  });
+
+  it("applies the saved Shorts channel policy", () => {
+    api.applySettings({ shortsPolicy: 3 });
+    expect(api.CONFIG.shortsPolicy).toBe(3);
   });
 
   it("migrates legacy livestream whitelist entries as enabled for both feeds", () => {
@@ -329,32 +335,82 @@ describe("Playables navigation filtering", () => {
 });
 
 describe("Shorts filtering", () => {
-  function addShortsSidebarCard() {
-    const sidebar = document.createElement("ytd-item-section-renderer");
-    sidebar.className = "ytd-watch-next-secondary-results-renderer";
+  function addShortsSidebarCard(channelId = "UCshorts") {
+    let sidebar = document.querySelector("ytd-item-section-renderer.ytd-watch-next-secondary-results-renderer");
+    if (!sidebar) {
+      sidebar = document.createElement("ytd-item-section-renderer");
+      sidebar.className = "ytd-watch-next-secondary-results-renderer";
+      document.body.append(sidebar);
+    }
     const card = document.createElement("yt-lockup-view-model");
-    const link = document.createElement("a");
-    link.href = "/shorts/example";
-    card.append(link);
+    const shortsLink = document.createElement("a");
+    shortsLink.href = "/shorts/example";
+    const channelLink = document.createElement("a");
+    channelLink.href = `/channel/${channelId}`;
+    channelLink.textContent = "Example channel";
+    card.append(shortsLink, channelLink);
     sidebar.append(card);
-    document.body.append(sidebar);
     return card;
   }
 
-  function addShortsShelf() {
+  function addShortsShelf(channelId = "UCshorts") {
     const shelf = document.createElement("ytd-rich-section-renderer");
     const title = document.createElement("h2");
     title.id = "title";
     title.textContent = "Shorts";
-    shelf.append(title);
+    const card = document.createElement("yt-lockup-view-model");
+    const shortsLink = document.createElement("a");
+    shortsLink.href = "/shorts/example";
+    const channelLink = document.createElement("a");
+    channelLink.href = `/channel/${channelId}`;
+    channelLink.textContent = "Example channel";
+    card.append(shortsLink, channelLink);
+    shelf.append(title, card);
     document.body.append(shelf);
-    return shelf;
+    return { shelf, card };
+  }
+
+  function addSubscription(channelId) {
+    const entry = document.createElement("ytd-guide-entry-renderer");
+    const link = document.createElement("a");
+    link.href = `/channel/${channelId}`;
+    link.textContent = "Subscribed channel";
+    entry.append(link);
+    document.body.append(entry);
   }
 
   it("identifies Shorts URLs and shelves", () => {
+    const { shelf } = addShortsShelf();
     expect(api.isShortsUrl("/shorts/example")).toBe(true);
     expect(api.isShortsUrl("/watch?v=example")).toBe(false);
-    expect(api.isShortsShelf(addShortsShelf())).toBe(true);
+    expect(api.isShortsShelf(shelf)).toBe(true);
+  });
+
+  it("filters reel shelves inside the watch sidebar without hiding the sidebar", () => {
+    const sidebar = document.createElement("ytd-item-section-renderer");
+    sidebar.className = "ytd-watch-next-secondary-results-renderer";
+    const container = document.createElement("ytd-item-section-renderer");
+    const shelf = document.createElement("ytd-reel-shelf-renderer");
+    const title = document.createElement("h2");
+    title.id = "title";
+    title.textContent = "Shorts";
+    const card = document.createElement("ytm-shorts-lockup-view-model-v2");
+    const shortsLink = document.createElement("a");
+    shortsLink.href = "/shorts/example";
+    const channelLink = document.createElement("a");
+    channelLink.href = "/channel/UCblocked";
+    card.append(shortsLink, channelLink);
+    shelf.append(title, card);
+    container.append(shelf);
+    sidebar.append(container);
+    document.body.append(sidebar);
+
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsPolicy = 1;
+    api.applyShortsFiltering();
+
+    expect(container.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(sidebar.classList.contains(api.HIDDEN_CLASS)).toBe(false);
   });
 
   it("detects the current YouTube grid Shorts shelf host", () => {
@@ -364,7 +420,6 @@ describe("Shorts filtering", () => {
     link.href = "/shorts/example";
     shelf.append(link);
     document.body.append(shelf);
-
     expect(api.getShortsShelves()).toContain(shelf);
   });
 
@@ -379,142 +434,76 @@ describe("Shorts filtering", () => {
     chips.id = "chips";
     chips.append(chip);
     document.body.append(chips);
-
     expect(api.getShortsSearchFilter()).toEqual([chip]);
   });
 
-  it("hides Shorts in the watch sidebar at strictness level one", () => {
+  it("allows Shorts from every channel with Allow all", () => {
     const card = addShortsSidebarCard();
     api.CONFIG.enabledShortsFiltering = true;
-    api.CONFIG.shortsStrictness = 1;
-
+    api.CONFIG.shortsPolicy = 4;
     api.applyShortsFiltering();
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
 
+  it("allows only subscribed channels with Subscribed", () => {
+    const subscribedCard = addShortsSidebarCard("UCsubscribed");
+    const otherCard = addShortsSidebarCard("UCother");
+    addSubscription("UCsubscribed");
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsPolicy = 2;
+    api.applyShortsFiltering();
+    expect(subscribedCard.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+    expect(otherCard.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+
+  it("allows only whitelisted channels with Whitelist", () => {
+    const allowedCard = addShortsSidebarCard("UCallowed");
+    const blockedCard = addShortsSidebarCard("UCblocked");
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsPolicy = 3;
+    api.CONFIG.channelWhitelist = [
+      { channelId: "UCallowed", channelName: "Allowed", shorts: true, livestreams: false }
+    ];
+    api.applyShortsFiltering();
+    expect(allowedCard.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+    expect(blockedCard.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+
+  it("hides all Shorts with Block all", () => {
+    const card = addShortsSidebarCard();
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsPolicy = 1;
+    api.applyShortsFiltering();
     expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(true);
   });
 
-  it("detects reel shelves rendered inside the watch sidebar", () => {
-    const sidebar = document.createElement("ytd-item-section-renderer");
-    sidebar.className = "ytd-watch-next-secondary-results-renderer";
-    const container = document.createElement("ytd-item-section-renderer");
-    const shelf = document.createElement("ytd-reel-shelf-renderer");
-    const title = document.createElement("h2");
-    title.id = "title";
-    title.textContent = "Shorts";
-    const short = document.createElement("ytm-shorts-lockup-view-model-v2");
-    const link = document.createElement("a");
-    link.href = "/shorts/example";
-    short.append(link);
-    shelf.append(title, short);
-    container.append(shelf);
-    sidebar.append(container);
-    document.body.append(sidebar);
-
-    expect(api.getShortsSidebarShelves()).toEqual([container]);
-    expect(api.getShortsShelves()).not.toContain(shelf);
-  });
-
-  it("hides a reel shelf in the watch sidebar at strictness level one", () => {
-    const sidebar = document.createElement("ytd-item-section-renderer");
-    sidebar.className = "ytd-watch-next-secondary-results-renderer";
-    const container = document.createElement("ytd-item-section-renderer");
-    const shelf = document.createElement("ytd-reel-shelf-renderer");
-    const title = document.createElement("h2");
-    title.id = "title";
-    title.textContent = "Shorts";
-    const short = document.createElement("ytm-shorts-lockup-view-model-v2");
-    const link = document.createElement("a");
-    link.href = "/shorts/example";
-    short.append(link);
-    shelf.append(title, short);
-    container.append(shelf);
-    sidebar.append(container);
-    document.body.append(sidebar);
+  it("filters individual Shorts cards within shelves", () => {
+    const { shelf, card: blockedCard } = addShortsShelf("UCblocked");
+    const allowedCard = document.createElement("yt-lockup-view-model");
+    const shortsLink = document.createElement("a");
+    shortsLink.href = "/shorts/allowed";
+    const channelLink = document.createElement("a");
+    channelLink.href = "/channel/UCallowed";
+    allowedCard.append(shortsLink, channelLink);
+    shelf.append(allowedCard);
     api.CONFIG.enabledShortsFiltering = true;
-    api.CONFIG.shortsStrictness = 1;
-
+    api.CONFIG.shortsPolicy = 3;
+    api.CONFIG.channelWhitelist = [
+      { channelId: "UCallowed", channelName: "Allowed", shorts: true, livestreams: false }
+    ];
     api.applyShortsFiltering();
-
-    expect(container.classList.contains(api.HIDDEN_CLASS)).toBe(true);
-    expect(sidebar.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+    expect(blockedCard.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(allowedCard.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+    expect(shelf.classList.contains(api.HIDDEN_CLASS)).toBe(false);
   });
 
-  it("restores the outer sidebar section when Shorts filtering is disabled", () => {
-    const sidebar = document.createElement("ytd-item-section-renderer");
-    sidebar.className = "ytd-watch-next-secondary-results-renderer";
-    const container = document.createElement("ytd-item-section-renderer");
-    const shelf = document.createElement("ytd-reel-shelf-renderer");
-    const title = document.createElement("h2");
-    title.id = "title";
-    title.textContent = "Shorts";
-    const short = document.createElement("ytm-shorts-lockup-view-model-v2");
-    const link = document.createElement("a");
-    link.href = "/shorts/example";
-    short.append(link);
-    shelf.append(title, short);
-    container.append(shelf);
-    sidebar.append(container);
-    document.body.append(sidebar);
-    api.CONFIG.enabledShortsFiltering = true;
-    api.CONFIG.shortsStrictness = 1;
-    api.applyShortsFiltering();
-
-    api.CONFIG.enabledShortsFiltering = false;
-    api.applyShortsFiltering();
-
-    expect(container.classList.contains(api.HIDDEN_CLASS)).toBe(false);
-    expect(sidebar.classList.contains(api.HIDDEN_CLASS)).toBe(false);
-  });
-
-  it("hides Shorts search shelves and the Shorts filter chip at level two", () => {
-    window.history.pushState({}, "", "/results?search_query=test");
-    const shelf = addShortsShelf();
-    const chip = document.createElement("yt-chip-cloud-chip-renderer");
-    const label = document.createElement("div");
-    label.className = "ytChipShapeText";
-    label.textContent = "Shorts";
-    chip.append(label);
-    const chips = document.createElement("div");
-    chips.id = "chips";
-    chips.append(chip);
-    document.body.append(chips);
-    api.CONFIG.enabledShortsFiltering = true;
-    api.CONFIG.shortsStrictness = 2;
-
-    api.applyShortsFiltering();
-
-    expect(shelf.classList.contains(api.HIDDEN_CLASS)).toBe(true);
-    expect(chip.classList.contains(api.HIDDEN_CLASS)).toBe(true);
-  });
-
-  it("hides Shorts shelves on subscriptions at level three", () => {
-    window.history.pushState({}, "", "/feed/subscriptions");
-    const shelf = addShortsShelf();
-    api.CONFIG.enabledShortsFiltering = true;
-    api.CONFIG.shortsStrictness = 3;
-
-    api.applyShortsFiltering();
-
-    expect(shelf.classList.contains(api.HIDDEN_CLASS)).toBe(true);
-  });
-
-  it("hides Shorts shelves on the homepage only at level four", () => {
-    window.history.pushState({}, "", "/");
-    const shelf = addShortsShelf();
-    api.CONFIG.enabledShortsFiltering = true;
-    api.CONFIG.shortsStrictness = 4;
-
-    api.applyShortsFiltering();
-
-    expect(shelf.classList.contains(api.HIDDEN_CLASS)).toBe(true);
-  });
-
-  it("leaves Shorts visible when filtering is disabled", () => {
+  it("restores Shorts when filtering is disabled", () => {
     const card = addShortsSidebarCard();
-    api.CONFIG.enabledShortsFiltering = false;
-
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsPolicy = 1;
     api.applyShortsFiltering();
-
+    api.CONFIG.enabledShortsFiltering = false;
+    api.applyShortsFiltering();
     expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(false);
   });
 
@@ -532,7 +521,6 @@ describe("Shorts filtering", () => {
     entry.append(endpoint);
     items.append(entry);
     document.body.append(items);
-
     expect(api.getShortsNavigationLinks()).toEqual([entry]);
   });
 
@@ -544,23 +532,18 @@ describe("Shorts filtering", () => {
     document.body.append(entry);
     api.CONFIG.enabledShortsFiltering = false;
     api.CONFIG.hideShortsNavigation = true;
-
     api.applyShortsFiltering();
-
     expect(entry.classList.contains(api.HIDDEN_CLASS)).toBe(true);
   });
 
-  it("restores previously hidden Shorts when strictness is reduced", () => {
-    window.history.pushState({}, "", "/");
-    const shelf = addShortsShelf();
+  it("restores hidden Shorts when policy changes to Allow all", () => {
+    const card = addShortsSidebarCard();
     api.CONFIG.enabledShortsFiltering = true;
-    api.CONFIG.shortsStrictness = 4;
+    api.CONFIG.shortsPolicy = 1;
     api.applyShortsFiltering();
-    api.CONFIG.shortsStrictness = 1;
-
+    api.CONFIG.shortsPolicy = 4;
     api.applyShortsFiltering();
-
-    expect(shelf.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(false);
   });
 });
 

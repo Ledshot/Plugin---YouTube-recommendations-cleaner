@@ -11,7 +11,7 @@
     livestreamWhitelist: [],
     channelWhitelist: [],
     enabledShortsFiltering: false,
-    shortsStrictness: 1,
+    shortsPolicy: 1,
     hideShortsNavigation: false
   };
 
@@ -20,7 +20,7 @@
     cardSelector: "yt-lockup-view-model",
     feedCardSelector: "ytd-rich-item-renderer, ytd-video-renderer, yt-lockup-view-model",
     shortsShelfSelector: "ytd-reel-shelf-renderer, ytd-rich-shelf-renderer, ytd-rich-section-renderer, ytd-item-section-renderer.ytGridShelfViewModelHost, .ytGridShelfViewModelHost",
-    shortsCardSelector: "yt-lockup-view-model, ytd-compact-video-renderer, ytd-video-renderer",
+    shortsCardSelector: "yt-lockup-view-model, ytd-compact-video-renderer, ytd-video-renderer, ytm-shorts-lockup-view-model-v2",
     ...DEFAULT_RULES
   };
 
@@ -54,6 +54,7 @@
     CONFIG.filterVods = settings.filterVods !== false;
     CONFIG.hidePlayablesNavigation = settings.hidePlayablesNavigation !== false;
     CONFIG.livestreamPolicy = Math.max(1, Math.min(4, Math.round(Number(settings.livestreamPolicy) || 1)));
+    CONFIG.shortsPolicy = Math.max(1, Math.min(4, Math.round(Number(settings.shortsPolicy) || 1)));
     const legacyWhitelist = Array.isArray(settings.livestreamWhitelist) ? settings.livestreamWhitelist : [];
     CONFIG.channelWhitelist = normaliseWhitelist(Array.isArray(settings.channelWhitelist) ? settings.channelWhitelist : legacyWhitelist);
     CONFIG.livestreamWhitelist = CONFIG.channelWhitelist;
@@ -125,8 +126,13 @@
     return true;
   }
   function isShortsChannelAllowed(card) {
+    const policy = CONFIG.shortsPolicy;
+    if (policy === 4) return true;
+    if (policy === 1) return false;
     const channel = getCardChannel(card);
-    return !!channel && CONFIG.channelWhitelist.some(entry => entry.channelId === channel.channelId && entry.shorts);
+    if (!channel) return false;
+    if (policy === 2) return getSubscribedChannelIds().has(channel.channelId);
+    return CONFIG.channelWhitelist.some(entry => entry.channelId === channel.channelId && entry.shorts);
   }
 
   function installChannelContextMenu() {
@@ -422,71 +428,40 @@
 
   function applyShortsFiltering() {
     const enabled = CONFIG.enabledShortsFiltering;
-    const strictness = CONFIG.shortsStrictness;
-
+    const policy = CONFIG.shortsPolicy;
     const sidebarCards = getShortsSidebarCards();
     const sidebarShelves = getShortsSidebarShelves();
     const shelves = getShortsShelves();
-    const searchFilters = getShortsSearchFilter();
     const navLinks = getShortsNavigationLinks();
     const playablesLinks = getPlayablesNavigationLinks();
 
-    // Always clear our previous decisions first so lowering strictness or
-    // disabling filtering restores elements that are still present in the DOM.
-    [...sidebarCards, ...sidebarShelves, ...shelves, ...searchFilters, ...navLinks, ...playablesLinks].forEach(element => {
+    // Clear previous decisions first so changing policy or disabling filtering
+    // restores elements that are still present in the DOM.
+    [...sidebarCards, ...sidebarShelves, ...shelves, ...navLinks, ...playablesLinks].forEach(element => {
       element.classList.remove(HIDDEN_CLASS);
     });
 
     if (enabled) {
-      if (strictness >= 1) {
-        sidebarCards.forEach(card => { if (!isShortsChannelAllowed(card)) card.classList.add(HIDDEN_CLASS); });
-        sidebarShelves.forEach(shelf => {
-          const allowed = [...shelf.querySelectorAll(CONFIG.shortsCardSelector)]
-            .some(card => hasShortsLink(card) && isShortsChannelAllowed(card));
-          if (!allowed) shelf.classList.add(HIDDEN_CLASS);
+      sidebarCards.forEach(card => {
+        if (!isShortsChannelAllowed(card)) card.classList.add(HIDDEN_CLASS);
+      });
+      [...sidebarShelves, ...shelves].forEach(shelf => {
+        const shortsCards = [...shelf.querySelectorAll(CONFIG.shortsCardSelector)]
+          .filter(card => hasShortsLink(card));
+        shortsCards.forEach(card => {
+          if (!isShortsChannelAllowed(card)) card.classList.add(HIDDEN_CLASS);
         });
-      }
-
-      if (strictness >= 2 && location.pathname === "/results") {
-        shelves.forEach(shelf => {
-          const allowed = [...shelf.querySelectorAll(CONFIG.shortsCardSelector)].some(card => hasShortsLink(card) && isShortsChannelAllowed(card));
-          if (!allowed) shelf.classList.add(HIDDEN_CLASS);
-        });
-        searchFilters.forEach(filter => filter.classList.add(HIDDEN_CLASS));
-      }
-
-      if (strictness >= 3 && location.pathname === "/feed/subscriptions") {
-        shelves.forEach(shelf => {
-          const allowed = [...shelf.querySelectorAll(CONFIG.shortsCardSelector)].some(card => hasShortsLink(card) && isShortsChannelAllowed(card));
-          if (!allowed) shelf.classList.add(HIDDEN_CLASS);
-        });
-      }
-
-      if (strictness >= 4 && location.pathname === "/") {
-        shelves.forEach(shelf => {
-          const allowed = [...shelf.querySelectorAll(CONFIG.shortsCardSelector)].some(card => hasShortsLink(card) && isShortsChannelAllowed(card));
-          if (!allowed) shelf.classList.add(HIDDEN_CLASS);
-        });
-      }
+        if (!shortsCards.some(isShortsChannelAllowed)) shelf.classList.add(HIDDEN_CLASS);
+      });
     }
 
-    if (CONFIG.hideShortsNavigation) {
-      navLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
-    }
-
-    if (CONFIG.hidePlayablesNavigation) {
-      playablesLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
-    }
+    if (CONFIG.hideShortsNavigation) navLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
+    if (CONFIG.hidePlayablesNavigation) playablesLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
 
     debugLog("Shorts filtering evaluated", {
-      enabled,
-      strictness,
-      hideNavigation: CONFIG.hideShortsNavigation,
-      sidebarCards: sidebarCards.length,
-      sidebarShelves: sidebarShelves.length,
-      shelves: shelves.length,
-      searchFilters: searchFilters.length,
-      navigationLinks: navLinks.length,
+      enabled, policy, hideNavigation: CONFIG.hideShortsNavigation,
+      sidebarCards: sidebarCards.length, sidebarShelves: sidebarShelves.length,
+      shelves: shelves.length, navigationLinks: navLinks.length,
       playablesNavigationLinks: playablesLinks.length,
       hidePlayablesNavigation: CONFIG.hidePlayablesNavigation
     });
@@ -625,7 +600,7 @@
     livestreamPolicy: 1,
     livestreamWhitelist: [],
     enabledShortsFiltering: false,
-    shortsStrictness: 1,
+    shortsPolicy: 1,
     hideShortsNavigation: false,
     hidePlayablesNavigation: true
   }, result => {
@@ -634,7 +609,7 @@
     applySettings(result);
     if (!Array.isArray(result.channelWhitelist) && Array.isArray(result.livestreamWhitelist)) chrome.storage.local.set({ channelWhitelist: CONFIG.channelWhitelist });
     CONFIG.enabledShortsFiltering = result.enabledShortsFiltering === true;
-    CONFIG.shortsStrictness = Math.max(1, Math.min(4, Math.round(Number(result.shortsStrictness) || 1)));
+    CONFIG.shortsPolicy = Math.max(1, Math.min(4, Math.round(Number(result.shortsPolicy) || 1)));
     CONFIG.hideShortsNavigation = result.hideShortsNavigation === true;
     installChannelContextMenu();
     startObserver();
@@ -654,7 +629,7 @@
     const settingKeys = [
       "useCustomRules", "minAgeHours", "maxAgeDays", "maxViewsPerDay",
       "relativeMedianFraction", "filterVods", "enabledShortsFiltering",
-      "shortsStrictness", "hideShortsNavigation", "hidePlayablesNavigation", "livestreamPolicy", "livestreamWhitelist", "channelWhitelist"
+      "shortsPolicy", "hideShortsNavigation", "hidePlayablesNavigation", "livestreamPolicy", "livestreamWhitelist", "channelWhitelist"
     ];
     if (settingKeys.some(key => changes[key])) {
       chrome.storage.local.get({
@@ -664,7 +639,7 @@
         relativeMedianFraction: 0.15,
         filterVods: true,
         enabledShortsFiltering: false,
-        shortsStrictness: 1,
+        shortsPolicy: 1,
         hideShortsNavigation: false,
         hidePlayablesNavigation: true,
         livestreamPolicy: 1,
@@ -673,7 +648,7 @@
       }, settings => {
         applySettings(settings);
         CONFIG.enabledShortsFiltering = settings.enabledShortsFiltering === true;
-        CONFIG.shortsStrictness = Math.max(1, Math.min(4, Math.round(Number(settings.shortsStrictness) || 1)));
+        CONFIG.shortsPolicy = Math.max(1, Math.min(4, Math.round(Number(settings.shortsPolicy) || 1)));
         CONFIG.hideShortsNavigation = settings.hideShortsNavigation === true;
       });
     }
