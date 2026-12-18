@@ -257,7 +257,7 @@ function renderSettingsWhitelist(entries) {
 
 function saveWhitelist(entries) {
   currentWhitelist = entries.filter(entry => entry.shorts || entry.livestreams);
-  chrome.storage.local.set({ channelWhitelist: currentWhitelist });
+  chrome.storage.local.set({ channelWhitelist: currentWhitelist, livestreamWhitelist: currentWhitelist });
   renderWhitelist(currentWhitelist, "livestreams");
   renderWhitelist(currentWhitelist, "shorts");
   renderSettingsWhitelist(currentWhitelist);
@@ -331,7 +331,8 @@ function loadSettings(settings) {
   const storedLivestreamPolicy = Math.max(1, Math.min(4, Math.round(Number(settings.livestreamPolicy) || 1)));
   livestreamPolicy.value = 5 - storedLivestreamPolicy;
   updateLivestreamPolicy();
-  const channels = Array.isArray(settings.channelWhitelist) && (settings.channelWhitelist.length || !settings.livestreamWhitelist?.length)
+  // An explicitly saved empty channelWhitelist is authoritative; only migrate the legacy key when the new key is absent.
+  const channels = Array.isArray(settings.channelWhitelist)
     ? settings.channelWhitelist
     : (settings.livestreamWhitelist || []).map(channel => ({ ...channel, shorts: true, livestreams: true }));
   currentWhitelist = channels.filter(channel => channel.shorts || channel.livestreams);
