@@ -189,7 +189,7 @@ footer {
 }
 .whitelist-dropdown[open] .whitelist-summary::after { transform: rotate(225deg); }
 .whitelist-summary strong { font-size: 12px; }
-.whitelist-summary span { margin-left: auto; color: #5f6368; font-size: 11px; }
+.whitelist-summary span { margin-left: auto; padding: 3px 8px; border: 1px solid #dadce0; border-radius: 999px; color: #5f6368; background: #f8f9fa; font-size: 10px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
 .whitelist-content { padding-top: 5px; }
 .whitelist-content .hint { margin-top: 2px; }
 .whitelist-dropdown:not([open]) { padding-bottom: 10px; }
@@ -323,3 +323,5 @@ header { position: relative; padding-right: 38px; }
 :root[data-theme="dark"] .theme-setting select { color: var(--text); background: #292a2d; border-color: var(--border); }
 :root[data-theme="light"] .theme-setting select { color: var(--text); background: #fff; border-color: var(--border); }
 :root[data-theme="dark"] .settings-watermark, :root[data-theme="dark"] .settings-watermark { border-color: var(--border); }
+
+:root[data-theme="dark"] .whitelist-summary span { color: #bdc1c6; background: #292a2d; border-color: #5f6368; }
