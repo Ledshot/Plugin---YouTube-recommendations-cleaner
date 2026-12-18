@@ -386,6 +386,33 @@ describe("Shorts filtering", () => {
     expect(api.isShortsShelf(shelf)).toBe(true);
   });
 
+  it("filters reel shelves inside the watch sidebar without hiding the sidebar", () => {
+    const sidebar = document.createElement("ytd-item-section-renderer");
+    sidebar.className = "ytd-watch-next-secondary-results-renderer";
+    const container = document.createElement("ytd-item-section-renderer");
+    const shelf = document.createElement("ytd-reel-shelf-renderer");
+    const title = document.createElement("h2");
+    title.id = "title";
+    title.textContent = "Shorts";
+    const card = document.createElement("ytm-shorts-lockup-view-model-v2");
+    const shortsLink = document.createElement("a");
+    shortsLink.href = "/shorts/example";
+    const channelLink = document.createElement("a");
+    channelLink.href = "/channel/UCblocked";
+    card.append(shortsLink, channelLink);
+    shelf.append(title, card);
+    container.append(shelf);
+    sidebar.append(container);
+    document.body.append(sidebar);
+
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsPolicy = 1;
+    api.applyShortsFiltering();
+
+    expect(container.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(sidebar.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+
   it("detects the current YouTube grid Shorts shelf host", () => {
     const shelf = document.createElement("ytd-item-section-renderer");
     shelf.className = "ytGridShelfViewModelHost ytd-item-section-renderer grid-shelf-with-top-margin ytGridShelfViewModelHostHasBottomButton";
