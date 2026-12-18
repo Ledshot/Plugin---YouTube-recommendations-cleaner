@@ -104,6 +104,16 @@ describe("card classification", () => {
   it("identifies current livestreams and Stations", () => {
     expect(api.isLiveStream(makeCard({ badge: "LIVE" }))).toBe(true);
     expect(api.isLiveStream(makeCard({ badge: "STATION" }))).toBe(true);
+
+    const stationCard = document.createElement("yt-lockup-view-model");
+    const stationBadge = document.createElement("badge-shape");
+    const stationLabel = document.createElement("div");
+    stationLabel.className = "ytBadgeShapeText";
+    stationLabel.textContent = "STATION";
+    stationBadge.append(stationLabel);
+    stationCard.append(stationBadge);
+    expect(api.isLiveStream(stationCard)).toBe(true);
+
     expect(api.isLiveStream(makeCard({ badge: "2:15" }))).toBe(false);
   });
 
