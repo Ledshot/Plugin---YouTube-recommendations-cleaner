@@ -101,8 +101,9 @@ describe("card classification", () => {
     expect(api.getBadgeText(card)).toContain("live");
   });
 
-  it("identifies current livestreams", () => {
+  it("identifies current livestreams and Stations", () => {
     expect(api.isLiveStream(makeCard({ badge: "LIVE" }))).toBe(true);
+    expect(api.isLiveStream(makeCard({ badge: "STATION" }))).toBe(true);
     expect(api.isLiveStream(makeCard({ badge: "2:15" }))).toBe(false);
   });
 
@@ -710,6 +711,29 @@ describe("evaluate", () => {
       expect(liveCard.classList.contains(api.HIDDEN_CLASS)).toBe(true);
     }
   );
+
+  it.each(["/", "/feed/subscriptions"])(
+    "blocks Stations on the %s feed using the Livestream policy",
+    path => {
+      const stationCard = addFeedCard(path, "STATION");
+      api.CONFIG.livestreamPolicy = 1;
+      api.CONFIG.filterVods = false;
+
+      api.evaluate();
+
+      expect(stationCard.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    }
+  );
+
+  it("allows a Station when the Livestream policy is set to allow all", () => {
+    const stationCard = addFeedCard("/", "STATION");
+    api.CONFIG.livestreamPolicy = 4;
+    api.CONFIG.filterVods = false;
+
+    api.evaluate();
+
+    expect(stationCard.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
 
   it("allows a whitelisted livestream on the feed without changing VOD filtering", () => {
     const liveCard = addFeedCard("/", "LIVE");
