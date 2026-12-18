@@ -233,7 +233,7 @@ describe("livestream policy and whitelist", () => {
     expect(api.addWhitelistedChannel(channel)).toBe(true);
     expect(api.addWhitelistedChannel(channel)).toBe(false);
     expect(api.CONFIG.channelWhitelist).toEqual([{ ...channel, shorts: true, livestreams: true }]);
-    expect(chrome.storage.local.set).toHaveBeenCalledWith({ channelWhitelist: [{ ...channel, shorts: true, livestreams: true }] });
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({ channelWhitelist: [{ ...channel, shorts: true, livestreams: true }], livestreamWhitelist: [{ ...channel, shorts: true, livestreams: true }] });
   });
 
 
@@ -269,9 +269,22 @@ describe("livestream policy and whitelist", () => {
       { channelId: "UCkeep", channelName: "Keep me", shorts: true, livestreams: false }
     ]);
     expect(chrome.storage.local.set).toHaveBeenCalledWith({
-      channelWhitelist: [{ channelId: "UCkeep", channelName: "Keep me", shorts: true, livestreams: false }]
+      channelWhitelist: [{ channelId: "UCkeep", channelName: "Keep me", shorts: true, livestreams: false }],
+      livestreamWhitelist: [{ channelId: "UCkeep", channelName: "Keep me", shorts: true, livestreams: false }]
     });
     expect(api.removeWhitelistedChannel("UCmissing")).toBe(false);
+  });
+
+  it("persists an empty legacy whitelist when the final channel is removed", () => {
+    api.CONFIG.channelWhitelist = [
+      { channelId: "UClast", channelName: "Last channel", shorts: true, livestreams: true }
+    ];
+
+    expect(api.removeWhitelistedChannel("UClast")).toBe(true);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      channelWhitelist: [],
+      livestreamWhitelist: []
+    });
   });
 
   it("enables a channel for both feeds when added from either feed", () => {
