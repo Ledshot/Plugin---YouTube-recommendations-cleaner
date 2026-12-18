@@ -265,6 +265,7 @@
     return [...card.querySelectorAll("badge-shape, yt-thumbnail-badge-view-model")]
       .map(badge => (
         (badge.innerText || "") + " " +
+        (badge.querySelector(".ytBadgeShapeText")?.textContent || "") + " " +
         (badge.getAttribute("aria-label") || "")
       ).toLowerCase())
       .join(" ");
@@ -346,7 +347,7 @@
 
       if (isLiveStream(card) && !isLivestreamAllowed(card)) {
         card.classList.add(HIDDEN_CLASS);
-        debugLog("Hid current livestream from feed", getCardChannel(card));
+        debugLog("Hid current livestream or Station from feed", getCardChannel(card));
       } else if (CONFIG.filterVods && isVod(card)) {
         card.classList.add(HIDDEN_CLASS);
         debugLog("Hid past livestream VOD from feed");
@@ -547,7 +548,7 @@
     const comparisonCards = cards.filter(card => {
       if (isLiveStream(card)) {
         card.classList.add(HIDDEN_CLASS);
-        debugLog("Hid current livestream");
+        debugLog("Hid current livestream or Station");
         return false;
       }
 
