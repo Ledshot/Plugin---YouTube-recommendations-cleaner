@@ -13,6 +13,12 @@
     enabledShortsFiltering: false,
     shortsPolicy: 1,
     hideShortsNavigation: false,
+    hideExploreMusicNavigation: false,
+    hideExploreMoviesNavigation: false,
+    hideExploreLiveNavigation: false,
+    hideExploreGamingNavigation: false,
+    hideExplorePodcastsNavigation: false,
+    hideExploreMembershipsNavigation: false,
     hideYoutubeMusicNavigation: false,
     hideYoutubeKidsNavigation: false,
     hideYoutubeLabsNavigation: false
@@ -56,6 +62,12 @@
     // Subscriptions feed, and Watch next. It is not part of custom performance rules.
     CONFIG.filterVods = settings.filterVods !== false;
     CONFIG.hidePlayablesNavigation = settings.hidePlayablesNavigation !== false;
+    CONFIG.hideExploreMusicNavigation = settings.hideExploreMusicNavigation === true;
+    CONFIG.hideExploreMoviesNavigation = settings.hideExploreMoviesNavigation === true;
+    CONFIG.hideExploreLiveNavigation = settings.hideExploreLiveNavigation === true;
+    CONFIG.hideExploreGamingNavigation = settings.hideExploreGamingNavigation === true;
+    CONFIG.hideExplorePodcastsNavigation = settings.hideExplorePodcastsNavigation === true;
+    CONFIG.hideExploreMembershipsNavigation = settings.hideExploreMembershipsNavigation === true;
     CONFIG.hideYoutubeMusicNavigation = settings.hideYoutubeMusicNavigation === true;
     CONFIG.hideYoutubeKidsNavigation = settings.hideYoutubeKidsNavigation === true;
     CONFIG.hideYoutubeLabsNavigation = settings.hideYoutubeLabsNavigation === true;
@@ -482,6 +494,12 @@
 
   function getMoreFromYouTubeNavigationLinks(service) {
     const definitions = {
+      "explore-music": { labels: ["music"], paths: ["/feed/music", "/music"] },
+      "explore-movies": { labels: ["movies & tv", "movies and tv"], paths: ["/feed/storefront", "/movies"] },
+      "explore-live": { labels: ["live"], paths: ["/channel/live"] },
+      "explore-gaming": { labels: ["gaming"], paths: ["/gaming", "/feed/gaming"] },
+      "explore-podcasts": { labels: ["podcasts"], paths: ["/podcasts", "/feed/podcasts"] },
+      "explore-memberships": { labels: ["memberships"], paths: ["/paid_memberships", "/feed/memberships"] },
       music: { labels: ["youtube music"], paths: ["/music"] },
       kids: { labels: ["youtube kids"], paths: ["/kids"] },
       labs: { labels: ["youtube labs"], paths: ["/labs", "/new"] }
@@ -497,6 +515,41 @@
     }))];
   }
 
+
+  function getExploreNavigationSection() {
+    const candidates = [
+      ...getPlayablesNavigationLinks(),
+      ...getMoreFromYouTubeNavigationLinks("explore-music"),
+      ...getMoreFromYouTubeNavigationLinks("explore-movies"),
+      ...getMoreFromYouTubeNavigationLinks("explore-live"),
+      ...getMoreFromYouTubeNavigationLinks("explore-gaming"),
+      ...getMoreFromYouTubeNavigationLinks("explore-podcasts"),
+      ...getMoreFromYouTubeNavigationLinks("explore-memberships")
+    ];
+    for (const entry of candidates) {
+      const section = entry.closest("ytd-guide-section-renderer");
+      if (!section) continue;
+      const heading = section.querySelector("#guide-section-title, #title, h3");
+      if ((heading?.textContent || "").trim().toLowerCase() === "explore") return section;
+    }
+    return null;
+  }
+
+  function updateExploreSectionVisibility() {
+    const section = getExploreNavigationSection();
+    if (!section) return;
+    const allHidden = [
+      CONFIG.hidePlayablesNavigation,
+      CONFIG.hideExploreMusicNavigation,
+      CONFIG.hideExploreMoviesNavigation,
+      CONFIG.hideExploreLiveNavigation,
+      CONFIG.hideExploreGamingNavigation,
+      CONFIG.hideExplorePodcastsNavigation,
+      CONFIG.hideExploreMembershipsNavigation
+    ].every(Boolean);
+    section.classList.toggle(HIDDEN_CLASS, allHidden);
+  }
+
   function applyShortsFiltering() {
     const enabled = CONFIG.enabledShortsFiltering;
     const policy = CONFIG.shortsPolicy;
@@ -505,13 +558,19 @@
     const shelves = getShortsShelves();
     const navLinks = getShortsNavigationLinks();
     const playablesLinks = getPlayablesNavigationLinks();
+    const exploreMusicLinks = getMoreFromYouTubeNavigationLinks("explore-music");
+    const exploreMoviesLinks = getMoreFromYouTubeNavigationLinks("explore-movies");
+    const exploreLiveLinks = getMoreFromYouTubeNavigationLinks("explore-live");
+    const exploreGamingLinks = getMoreFromYouTubeNavigationLinks("explore-gaming");
+    const explorePodcastsLinks = getMoreFromYouTubeNavigationLinks("explore-podcasts");
+    const exploreMembershipsLinks = getMoreFromYouTubeNavigationLinks("explore-memberships");
     const musicLinks = getMoreFromYouTubeNavigationLinks("music");
     const kidsLinks = getMoreFromYouTubeNavigationLinks("kids");
     const labsLinks = getMoreFromYouTubeNavigationLinks("labs");
 
     // Clear previous decisions first so changing policy or disabling filtering
     // restores elements that are still present in the DOM.
-    [...sidebarCards, ...sidebarShelves, ...shelves, ...navLinks, ...playablesLinks, ...musicLinks, ...kidsLinks, ...labsLinks].forEach(element => {
+    [...sidebarCards, ...sidebarShelves, ...shelves, ...navLinks, ...playablesLinks, ...exploreMusicLinks, ...exploreMoviesLinks, ...exploreLiveLinks, ...exploreGamingLinks, ...explorePodcastsLinks, ...exploreMembershipsLinks, ...musicLinks, ...kidsLinks, ...labsLinks].forEach(element => {
       element.classList.remove(HIDDEN_CLASS);
     });
 
@@ -531,9 +590,16 @@
 
     if (CONFIG.hideShortsNavigation) navLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
     if (CONFIG.hidePlayablesNavigation) playablesLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
+    if (CONFIG.hideExploreMusicNavigation) exploreMusicLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
+    if (CONFIG.hideExploreMoviesNavigation) exploreMoviesLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
+    if (CONFIG.hideExploreLiveNavigation) exploreLiveLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
+    if (CONFIG.hideExploreGamingNavigation) exploreGamingLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
+    if (CONFIG.hideExplorePodcastsNavigation) explorePodcastsLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
+    if (CONFIG.hideExploreMembershipsNavigation) exploreMembershipsLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
     if (CONFIG.hideYoutubeMusicNavigation) musicLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
     if (CONFIG.hideYoutubeKidsNavigation) kidsLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
     if (CONFIG.hideYoutubeLabsNavigation) labsLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
+    updateExploreSectionVisibility();
 
     debugLog("Shorts filtering evaluated", {
       enabled, policy, hideNavigation: CONFIG.hideShortsNavigation,
@@ -709,7 +775,7 @@
     const settingKeys = [
       "useCustomRules", "minAgeHours", "maxAgeDays", "maxViewsPerDay",
       "relativeMedianFraction", "filterVods", "enabledShortsFiltering",
-      "shortsPolicy", "hideShortsNavigation", "hidePlayablesNavigation", "hideYoutubeMusicNavigation", "hideYoutubeKidsNavigation", "hideYoutubeLabsNavigation", "livestreamPolicy", "livestreamWhitelist", "channelWhitelist"
+      "shortsPolicy", "hideShortsNavigation", "hidePlayablesNavigation", "hideExploreMusicNavigation", "hideExploreMoviesNavigation", "hideExploreLiveNavigation", "hideExploreGamingNavigation", "hideExplorePodcastsNavigation", "hideExploreMembershipsNavigation", "hideYoutubeMusicNavigation", "hideYoutubeKidsNavigation", "hideYoutubeLabsNavigation", "livestreamPolicy", "livestreamWhitelist", "channelWhitelist"
     ];
     if (settingKeys.some(key => changes[key])) {
       chrome.storage.local.get({
@@ -722,6 +788,12 @@
         shortsPolicy: 1,
         hideShortsNavigation: false,
         hidePlayablesNavigation: true,
+        hideExploreMusicNavigation: false,
+        hideExploreMoviesNavigation: false,
+        hideExploreLiveNavigation: false,
+        hideExploreGamingNavigation: false,
+        hideExplorePodcastsNavigation: false,
+        hideExploreMembershipsNavigation: false,
         hideYoutubeMusicNavigation: false,
         hideYoutubeKidsNavigation: false,
         hideYoutubeLabsNavigation: false,
@@ -781,6 +853,8 @@
       getShortsNavigationLinks,
       getPlayablesNavigationLinks,
       getMoreFromYouTubeNavigationLinks,
+      getExploreNavigationSection,
+      updateExploreSectionVisibility,
       applyShortsFiltering,
       median,
       evaluate,

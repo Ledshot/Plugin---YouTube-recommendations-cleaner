@@ -762,6 +762,66 @@ describe("evaluate", () => {
 });
 
 
+
+describe("Explore navigation blocking", () => {
+  function addExploreEntry(href, label) {
+    let section = document.querySelector("ytd-guide-section-renderer");
+    if (!section) {
+      section = document.createElement("ytd-guide-section-renderer");
+      const heading = document.createElement("h3");
+      heading.id = "guide-section-title";
+      heading.textContent = "Explore";
+      section.append(heading);
+      document.body.append(section);
+    }
+    const entry = document.createElement("ytd-guide-entry-renderer");
+    const endpoint = document.createElement("a");
+    endpoint.id = "endpoint";
+    endpoint.setAttribute("href", href);
+    const title = document.createElement("yt-formatted-string");
+    title.textContent = label;
+    endpoint.append(title);
+    entry.append(endpoint);
+    section.append(entry);
+    return { section, entry };
+  }
+
+  it.each([
+    ["explore-music", "/feed/music", "Music", "hideExploreMusicNavigation"],
+    ["explore-movies", "/feed/storefront", "Movies & TV", "hideExploreMoviesNavigation"],
+    ["explore-live", "/live", "Live", "hideExploreLiveNavigation"],
+    ["explore-gaming", "/gaming", "Gaming", "hideExploreGamingNavigation"],
+    ["explore-podcasts", "/podcasts", "Podcasts", "hideExplorePodcastsNavigation"],
+    ["explore-memberships", "/paid_memberships", "Memberships", "hideExploreMembershipsNavigation"]
+  ])("detects and blocks %s", (service, href, label, setting) => {
+    const { entry } = addExploreEntry(href, label);
+    api.applySettings({ [setting]: true, hidePlayablesNavigation: false });
+    api.applyShortsFiltering();
+    expect(api.getMoreFromYouTubeNavigationLinks(service)).toContain(entry);
+    expect(entry.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+
+  it("hides the whole Explore section only when every Explore item is blocked", () => {
+    const { section } = addExploreEntry("/feed/music", "Music");
+    const allBlocked = {
+      hidePlayablesNavigation: true,
+      hideExploreMusicNavigation: true,
+      hideExploreMoviesNavigation: true,
+      hideExploreLiveNavigation: true,
+      hideExploreGamingNavigation: true,
+      hideExplorePodcastsNavigation: true,
+      hideExploreMembershipsNavigation: true
+    };
+    api.applySettings(allBlocked);
+    api.applyShortsFiltering();
+    expect(section.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+
+    api.applySettings({ ...allBlocked, hideExploreLiveNavigation: false });
+    api.applyShortsFiltering();
+    expect(section.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+});
+
 describe("More from YouTube navigation blocking", () => {
   function addServiceEntry(href, label) {
     const entry = document.createElement("ytd-guide-entry-renderer");
