@@ -338,3 +338,40 @@ header { position: relative; padding-right: 38px; }
 .settings-watermark { justify-content: space-between; }
 .settings-watermark-brand { display: flex; align-items: center; gap: 7px; }
 .settings-watermark .footer-version { margin-left: auto; }
+
+/* Settings hierarchy and collapsible menu-blocking groups. */
+.general-settings, .menu-blocking-settings { flex: 0 0 auto; }
+.general-settings h3, .menu-blocking-settings h3 { margin: 0 0 8px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.menu-blocking-settings { margin-top: 17px; }
+.settings-group { border-top: 1px solid var(--border); }
+.settings-group:last-child { border-bottom: 1px solid var(--border); }
+.settings-group-summary { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 11px 18px 11px 2px; cursor: pointer; list-style: none; }
+.settings-group-summary::-webkit-details-marker { display: none; }
+.settings-group-summary::after { content: ""; position: absolute; right: 4px; top: 16px; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); transition: transform .15s ease; }
+.settings-group[open] > .settings-group-summary::after { transform: rotate(225deg); }
+.settings-group-summary strong { font-size: 12px; }
+.settings-group-summary span { color: var(--muted); font-size: 10px; }
+.settings-group-content { padding: 0 2px 7px; }
+.settings-group-content .toggle-row { border-top: 0; }
+.settings-group-content .toggle-row + .toggle-row { border-top: 1px solid var(--border); }
+.settings-group-content .compact { padding: 9px 0; }
+.settings-dialog { overflow-y: auto; }
+.settings-watermark { flex: 0 0 auto; margin-top: auto; }
+
+/* Menu service icons mirror the glyphs used in YouTube's navigation. */
+.menu-setting-row { gap: 10px; }
+.menu-setting-label { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.menu-setting-label > div { min-width: 0; }
+.menu-setting-icon {
+  display: block;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: #60656b;
+}
+.menu-setting-icon path[d*="M8 5v14"] { fill: currentColor; stroke: none; }

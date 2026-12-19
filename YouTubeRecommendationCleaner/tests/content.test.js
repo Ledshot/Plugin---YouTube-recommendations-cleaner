@@ -760,3 +760,136 @@ describe("evaluate", () => {
     expect(liveCard.classList.contains(api.HIDDEN_CLASS)).toBe(false);
   });
 });
+
+
+
+describe("Explore navigation blocking", () => {
+  function addExploreEntry(href, label) {
+    let section = document.querySelector("ytd-guide-section-renderer");
+    if (!section) {
+      section = document.createElement("ytd-guide-section-renderer");
+      const heading = document.createElement("h3");
+      heading.id = "guide-section-title";
+      heading.textContent = "Explore";
+      section.append(heading);
+      document.body.append(section);
+    }
+    const entry = document.createElement("ytd-guide-entry-renderer");
+    const endpoint = document.createElement("a");
+    endpoint.id = "endpoint";
+    endpoint.setAttribute("href", href);
+    const title = document.createElement("yt-formatted-string");
+    title.textContent = label;
+    endpoint.append(title);
+    entry.append(endpoint);
+    section.append(entry);
+    return { section, entry };
+  }
+
+  it.each([
+    ["explore-music", "/feed/music", "Music", "hideExploreMusicNavigation"],
+    ["explore-movies", "/feed/storefront", "Movies & TV", "hideExploreMoviesNavigation"],
+    ["explore-live", "/live", "Live", "hideExploreLiveNavigation"],
+    ["explore-gaming", "/gaming", "Gaming", "hideExploreGamingNavigation"],
+    ["explore-podcasts", "/podcasts", "Podcasts", "hideExplorePodcastsNavigation"],
+    ["explore-memberships", "/paid_memberships", "Memberships", "hideExploreMembershipsNavigation"]
+  ])("detects and blocks %s", (service, href, label, setting) => {
+    const { entry } = addExploreEntry(href, label);
+    api.applySettings({ [setting]: true, hidePlayablesNavigation: false });
+    api.applyShortsFiltering();
+    expect(api.getMoreFromYouTubeNavigationLinks(service)).toContain(entry);
+    expect(entry.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+
+  it("hides the whole Explore section only when every Explore item is blocked", () => {
+    const { section } = addExploreEntry("/feed/music", "Music");
+    const allBlocked = {
+      hidePlayablesNavigation: true,
+      hideExploreMusicNavigation: true,
+      hideExploreMoviesNavigation: true,
+      hideExploreLiveNavigation: true,
+      hideExploreGamingNavigation: true,
+      hideExplorePodcastsNavigation: true,
+      hideExploreMembershipsNavigation: true
+    };
+    api.applySettings(allBlocked);
+    api.applyShortsFiltering();
+    expect(section.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+
+    api.applySettings({ ...allBlocked, hideExploreLiveNavigation: false });
+    api.applyShortsFiltering();
+    expect(section.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+});
+
+describe("More from YouTube navigation blocking", () => {
+  function addServiceEntry(href, label) {
+    const entry = document.createElement("ytd-guide-entry-renderer");
+    const endpoint = document.createElement("a");
+    endpoint.id = "endpoint";
+    endpoint.href = href;
+    const title = document.createElement("yt-formatted-string");
+    title.textContent = label;
+    endpoint.append(title);
+    entry.append(endpoint);
+    document.body.append(entry);
+    return entry;
+  }
+
+  it.each([
+    ["music", "/music", "YouTube Music", "hideYoutubeMusicNavigation"],
+    ["kids", "/kids", "YouTube Kids", "hideYoutubeKidsNavigation"],
+    ["labs", "/labs", "YouTube Labs", "hideYoutubeLabsNavigation"]
+  ])("detects and independently blocks %s", (service, href, label, setting) => {
+    const entry = addServiceEntry(href, label);
+    const unrelated = addServiceEntry("/premium", "YouTube Premium");
+    api.applySettings({ [setting]: true, hidePlayablesNavigation: false });
+    api.applyShortsFiltering();
+    expect(api.getMoreFromYouTubeNavigationLinks(service)).toContain(entry);
+    expect(entry.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(unrelated.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+
+  it("restores a service navigation entry when its setting is disabled", () => {
+    const entry = addServiceEntry("/music", "YouTube Music");
+    api.applySettings({ hideYoutubeMusicNavigation: true, hidePlayablesNavigation: false });
+    api.applyShortsFiltering();
+    expect(entry.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    api.applySettings({ hideYoutubeMusicNavigation: false, hidePlayablesNavigation: false });
+    api.applyShortsFiltering();
+    expect(entry.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+
+  it("matches YouTube Kids by label when the route differs", () => {
+    const entry = addServiceEntry("/custom-kids", "YouTube Kids");
+    expect(api.getMoreFromYouTubeNavigationLinks("kids")).toContain(entry);
+  });
+
+  it("hides the whole More from YouTube section only when every item is blocked", () => {
+    const section = document.createElement("ytd-guide-section-renderer");
+    const heading = document.createElement("h3");
+    heading.id = "guide-section-title";
+    heading.textContent = "More from YouTube";
+    section.append(heading);
+
+    const music = addServiceEntry("/music", "YouTube Music");
+    const kids = addServiceEntry("/kids", "YouTube Kids");
+    const labs = addServiceEntry("/labs", "YouTube Labs");
+    section.append(music, kids, labs);
+    document.body.append(section);
+
+    const allBlocked = {
+      hideYoutubeMusicNavigation: true,
+      hideYoutubeKidsNavigation: true,
+      hideYoutubeLabsNavigation: true,
+      hidePlayablesNavigation: false
+    };
+    api.applySettings(allBlocked);
+    api.applyShortsFiltering();
+    expect(section.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+
+    api.applySettings({ ...allBlocked, hideYoutubeKidsNavigation: false });
+    api.applyShortsFiltering();
+    expect(section.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+});

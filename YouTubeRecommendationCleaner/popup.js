@@ -9,6 +9,15 @@ const openSettingsButton = document.getElementById("open-settings");
 const closeSettingsButton = document.getElementById("close-settings");
 const themePreference = document.getElementById("theme-preference");
 const hidePlayablesNavigation = document.getElementById("hide-playables-navigation");
+const hideExploreMusicNavigation = document.getElementById("hide-explore-music-navigation");
+const hideExploreMoviesNavigation = document.getElementById("hide-explore-movies-navigation");
+const hideExploreLiveNavigation = document.getElementById("hide-explore-live-navigation");
+const hideExploreGamingNavigation = document.getElementById("hide-explore-gaming-navigation");
+const hideExplorePodcastsNavigation = document.getElementById("hide-explore-podcasts-navigation");
+const hideExploreMembershipsNavigation = document.getElementById("hide-explore-memberships-navigation");
+const hideYoutubeMusicNavigation = document.getElementById("hide-youtube-music-navigation");
+const hideYoutubeKidsNavigation = document.getElementById("hide-youtube-kids-navigation");
+const hideYoutubeLabsNavigation = document.getElementById("hide-youtube-labs-navigation");
 
 const minAgeSlider = document.getElementById("age-min-position");
 const maxAgeSlider = document.getElementById("age-max-position");
@@ -66,6 +75,15 @@ const DEFAULTS = {
   enabledDebug: false,
   themePreference: "system",
   hidePlayablesNavigation: true,
+  hideExploreMusicNavigation: false,
+  hideExploreMoviesNavigation: false,
+  hideExploreLiveNavigation: false,
+  hideExploreGamingNavigation: false,
+  hideExplorePodcastsNavigation: false,
+  hideExploreMembershipsNavigation: false,
+  hideYoutubeMusicNavigation: false,
+  hideYoutubeKidsNavigation: false,
+  hideYoutubeLabsNavigation: false,
   useCustomRules: false,
   minAgeHours: 1,
   maxAgeDays: 14,
@@ -324,6 +342,15 @@ function loadSettings(settings) {
   toggleFiltering.checked = settings.enabledFiltering !== false;
   updateStatusDebug(settings.enabledDebug === true);
   hidePlayablesNavigation.checked = settings.hidePlayablesNavigation !== false;
+  hideExploreMusicNavigation.checked = settings.hideExploreMusicNavigation === true;
+  hideExploreMoviesNavigation.checked = settings.hideExploreMoviesNavigation === true;
+  hideExploreLiveNavigation.checked = settings.hideExploreLiveNavigation === true;
+  hideExploreGamingNavigation.checked = settings.hideExploreGamingNavigation === true;
+  hideExplorePodcastsNavigation.checked = settings.hideExplorePodcastsNavigation === true;
+  hideExploreMembershipsNavigation.checked = settings.hideExploreMembershipsNavigation === true;
+  hideYoutubeMusicNavigation.checked = settings.hideYoutubeMusicNavigation === true;
+  hideYoutubeKidsNavigation.checked = settings.hideYoutubeKidsNavigation === true;
+  hideYoutubeLabsNavigation.checked = settings.hideYoutubeLabsNavigation === true;
   const savedTab = ["homepage", "subscriptions"].includes(settings.selectedPopupTab) ? "livestreams" : settings.selectedPopupTab;
   selectTab(["livestreams", "watch-next", "shorts"].includes(savedTab) ? savedTab : "livestreams");
   useCustomRules.checked = settings.useCustomRules === true;
@@ -388,6 +415,15 @@ livestreamPolicy.addEventListener("input", () => {
 hidePlayablesNavigation.addEventListener("change", () => {
   chrome.storage.local.set({ hidePlayablesNavigation: hidePlayablesNavigation.checked });
 });
+hideExploreMusicNavigation.addEventListener("change", () => chrome.storage.local.set({ hideExploreMusicNavigation: hideExploreMusicNavigation.checked }));
+hideExploreMoviesNavigation.addEventListener("change", () => chrome.storage.local.set({ hideExploreMoviesNavigation: hideExploreMoviesNavigation.checked }));
+hideExploreLiveNavigation.addEventListener("change", () => chrome.storage.local.set({ hideExploreLiveNavigation: hideExploreLiveNavigation.checked }));
+hideExploreGamingNavigation.addEventListener("change", () => chrome.storage.local.set({ hideExploreGamingNavigation: hideExploreGamingNavigation.checked }));
+hideExplorePodcastsNavigation.addEventListener("change", () => chrome.storage.local.set({ hideExplorePodcastsNavigation: hideExplorePodcastsNavigation.checked }));
+hideExploreMembershipsNavigation.addEventListener("change", () => chrome.storage.local.set({ hideExploreMembershipsNavigation: hideExploreMembershipsNavigation.checked }));
+hideYoutubeMusicNavigation.addEventListener("change", () => chrome.storage.local.set({ hideYoutubeMusicNavigation: hideYoutubeMusicNavigation.checked }));
+hideYoutubeKidsNavigation.addEventListener("change", () => chrome.storage.local.set({ hideYoutubeKidsNavigation: hideYoutubeKidsNavigation.checked }));
+hideYoutubeLabsNavigation.addEventListener("change", () => chrome.storage.local.set({ hideYoutubeLabsNavigation: hideYoutubeLabsNavigation.checked }));
 
 filterVods.addEventListener("change", () => {
   chrome.storage.local.set({ filterVods: filterVods.checked });
