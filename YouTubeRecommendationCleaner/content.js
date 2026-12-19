@@ -550,6 +550,32 @@
     section.classList.toggle(HIDDEN_CLASS, allHidden);
   }
 
+  function getMoreFromYouTubeNavigationSection() {
+    const candidates = [
+      ...getMoreFromYouTubeNavigationLinks("music"),
+      ...getMoreFromYouTubeNavigationLinks("kids"),
+      ...getMoreFromYouTubeNavigationLinks("labs")
+    ];
+    for (const entry of candidates) {
+      const section = entry.closest("ytd-guide-section-renderer");
+      if (!section) continue;
+      const heading = section.querySelector("#guide-section-title, #title, h3");
+      if ((heading?.textContent || "").trim().toLowerCase() === "more from youtube") return section;
+    }
+    return null;
+  }
+
+  function updateMoreFromYouTubeSectionVisibility() {
+    const section = getMoreFromYouTubeNavigationSection();
+    if (!section) return;
+    const allHidden = [
+      CONFIG.hideYoutubeMusicNavigation,
+      CONFIG.hideYoutubeKidsNavigation,
+      CONFIG.hideYoutubeLabsNavigation
+    ].every(Boolean);
+    section.classList.toggle(HIDDEN_CLASS, allHidden);
+  }
+
   function applyShortsFiltering() {
     const enabled = CONFIG.enabledShortsFiltering;
     const policy = CONFIG.shortsPolicy;
@@ -600,6 +626,7 @@
     if (CONFIG.hideYoutubeKidsNavigation) kidsLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
     if (CONFIG.hideYoutubeLabsNavigation) labsLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
     updateExploreSectionVisibility();
+    updateMoreFromYouTubeSectionVisibility();
 
     debugLog("Shorts filtering evaluated", {
       enabled, policy, hideNavigation: CONFIG.hideShortsNavigation,
@@ -855,6 +882,8 @@
       getMoreFromYouTubeNavigationLinks,
       getExploreNavigationSection,
       updateExploreSectionVisibility,
+      getMoreFromYouTubeNavigationSection,
+      updateMoreFromYouTubeSectionVisibility,
       applyShortsFiltering,
       median,
       evaluate,

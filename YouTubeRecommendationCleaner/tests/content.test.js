@@ -864,4 +864,32 @@ describe("More from YouTube navigation blocking", () => {
     const entry = addServiceEntry("/custom-kids", "YouTube Kids");
     expect(api.getMoreFromYouTubeNavigationLinks("kids")).toContain(entry);
   });
+
+  it("hides the whole More from YouTube section only when every item is blocked", () => {
+    const section = document.createElement("ytd-guide-section-renderer");
+    const heading = document.createElement("h3");
+    heading.id = "guide-section-title";
+    heading.textContent = "More from YouTube";
+    section.append(heading);
+
+    const music = addServiceEntry("/music", "YouTube Music");
+    const kids = addServiceEntry("/kids", "YouTube Kids");
+    const labs = addServiceEntry("/labs", "YouTube Labs");
+    section.append(music, kids, labs);
+    document.body.append(section);
+
+    const allBlocked = {
+      hideYoutubeMusicNavigation: true,
+      hideYoutubeKidsNavigation: true,
+      hideYoutubeLabsNavigation: true,
+      hidePlayablesNavigation: false
+    };
+    api.applySettings(allBlocked);
+    api.applyShortsFiltering();
+    expect(section.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+
+    api.applySettings({ ...allBlocked, hideYoutubeKidsNavigation: false });
+    api.applyShortsFiltering();
+    expect(section.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
 });
