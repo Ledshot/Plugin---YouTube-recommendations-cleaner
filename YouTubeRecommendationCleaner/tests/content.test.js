@@ -760,3 +760,48 @@ describe("evaluate", () => {
     expect(liveCard.classList.contains(api.HIDDEN_CLASS)).toBe(false);
   });
 });
+
+
+describe("More from YouTube navigation blocking", () => {
+  function addServiceEntry(href, label) {
+    const entry = document.createElement("ytd-guide-entry-renderer");
+    const endpoint = document.createElement("a");
+    endpoint.id = "endpoint";
+    endpoint.href = href;
+    const title = document.createElement("yt-formatted-string");
+    title.textContent = label;
+    endpoint.append(title);
+    entry.append(endpoint);
+    document.body.append(entry);
+    return entry;
+  }
+
+  it.each([
+    ["music", "/music", "YouTube Music", "hideYoutubeMusicNavigation"],
+    ["kids", "/kids", "YouTube Kids", "hideYoutubeKidsNavigation"],
+    ["labs", "/labs", "YouTube Labs", "hideYoutubeLabsNavigation"]
+  ])("detects and independently blocks %s", (service, href, label, setting) => {
+    const entry = addServiceEntry(href, label);
+    const unrelated = addServiceEntry("/premium", "YouTube Premium");
+    api.applySettings({ [setting]: true, hidePlayablesNavigation: false });
+    api.applyShortsFiltering();
+    expect(api.getMoreFromYouTubeNavigationLinks(service)).toContain(entry);
+    expect(entry.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(unrelated.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+
+  it("restores a service navigation entry when its setting is disabled", () => {
+    const entry = addServiceEntry("/music", "YouTube Music");
+    api.applySettings({ hideYoutubeMusicNavigation: true, hidePlayablesNavigation: false });
+    api.applyShortsFiltering();
+    expect(entry.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    api.applySettings({ hideYoutubeMusicNavigation: false, hidePlayablesNavigation: false });
+    api.applyShortsFiltering();
+    expect(entry.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+
+  it("matches YouTube Kids by label when the route differs", () => {
+    const entry = addServiceEntry("/custom-kids", "YouTube Kids");
+    expect(api.getMoreFromYouTubeNavigationLinks("kids")).toContain(entry);
+  });
+});
