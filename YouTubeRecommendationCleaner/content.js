@@ -39,6 +39,7 @@
   let scheduled = false;
   let observer = null;
   let countedRecommendationIds = new Set();
+  let countedRecommendationElements = new WeakSet();
   let countedPageUrl = location.href;
   let storedBlockedCounts = { videos: 0, shorts: 0, livestreams: 0 };
   let blockedCountsLoaded = false;
@@ -704,14 +705,24 @@
   }
 
   function recordBlockedRecommendation(card, category) {
-    const videoId = getRecommendationIdentity(card);
-    if (!videoId || countedRecommendationIds.has(videoId)) return false;
-    if (!["videos", "shorts", "livestreams"].includes(category)) return false;
+    if (!card || !["videos", "shorts", "livestreams"].includes(category)) return false;
 
-    countedRecommendationIds.add(videoId);
+    const videoId = getRecommendationIdentity(card);
+    if (videoId) {
+      if (countedRecommendationIds.has(videoId)) return false;
+      countedRecommendationIds.add(videoId);
+    } else {
+      // Some YouTube renderer variants expose no usable video link or ID.
+      // Still count the blocked card, deduplicating repeated evaluations of
+      // the same DOM element rather than silently dropping the statistic.
+      if (countedRecommendationElements.has(card)) return false;
+      countedRecommendationElements.add(card);
+    }
+
     const increments = { videos: 0, shorts: 0, livestreams: 0 };
     increments[category] = 1;
     persistBlockedRecommendationCounts(increments);
+    debugLog("Recorded blocked recommendation", { category, videoId, renderer: card.tagName });
     return true;
   }
 
@@ -730,7 +741,8 @@
       if (!hiddenCard) return;
 
       const videoId = getRecommendationIdentity(card);
-      if (!videoId || countedRecommendationIds.has(videoId)) return;
+      if ((videoId && countedRecommendationIds.has(videoId)) ||
+          (!videoId && countedRecommendationElements.has(card))) return;
       const links = [...card.querySelectorAll('a[href]')];
       const isShort = links.some(link => isShortsUrl(link.getAttribute("href")));
       const category = isLiveStream(card) || isLiveStream(hiddenCard)
@@ -748,6 +760,7 @@
     if (countedPageUrl !== location.href) {
       countedPageUrl = location.href;
       countedRecommendationIds.clear();
+      countedRecommendationElements = new WeakSet();
     }
     const cards = getCards();
     const feedCards = getFeedCards();
