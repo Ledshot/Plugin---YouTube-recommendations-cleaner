@@ -624,6 +624,7 @@ describe("blocked recommendation statistics", () => {
   }
 
   it("counts each blocked video only once across repeated evaluations", () => {
+    chrome.storage.local.set.mockClear();
     addBlockedCard("/watch?v=video-1");
 
     expect(api.countBlockedRecommendations()).toEqual({
@@ -639,6 +640,7 @@ describe("blocked recommendation statistics", () => {
   });
 
   it("classifies blocked Shorts and livestreams separately", () => {
+    chrome.storage.local.set.mockClear();
     addBlockedCard("/shorts/short-1");
     addBlockedCard("/watch?v=live-1", "LIVE");
 
@@ -648,14 +650,16 @@ describe("blocked recommendation statistics", () => {
   });
 
   it("counts the same video again after navigating to a different page", () => {
+    chrome.storage.local.set.mockClear();
     addBlockedCard("/watch?v=video-1");
     api.countBlockedRecommendations();
 
     window.history.pushState({}, "", "/feed/subscriptions");
     api.evaluate();
 
-    expect(api.countBlockedRecommendations()).toEqual({
-      videos: 1, shorts: 0, livestreams: 0
+    expect(chrome.storage.local.set).toHaveBeenCalledTimes(2);
+    expect(chrome.storage.local.set).toHaveBeenLastCalledWith({
+      blockedRecommendationCounts: { videos: 1, shorts: 0, livestreams: 0 }
     });
   });
 });
