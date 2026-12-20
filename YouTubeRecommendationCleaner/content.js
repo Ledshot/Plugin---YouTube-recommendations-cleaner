@@ -29,7 +29,7 @@
     cardSelector: "yt-lockup-view-model",
     feedCardSelector: "ytd-rich-item-renderer, ytd-video-renderer, yt-lockup-view-model",
     shortsShelfSelector: "ytd-reel-shelf-renderer, ytd-rich-shelf-renderer, ytd-rich-section-renderer, ytd-item-section-renderer.ytGridShelfViewModelHost, .ytGridShelfViewModelHost",
-    shortsCardSelector: "yt-lockup-view-model, ytd-compact-video-renderer, ytd-video-renderer, ytm-shorts-lockup-view-model-v2",
+    shortsCardSelector: "yt-lockup-view-model, ytd-compact-video-renderer, ytd-video-renderer, ytd-reel-item-renderer, ytm-shorts-lockup-view-model-v2",
     ...DEFAULT_RULES
   };
 
