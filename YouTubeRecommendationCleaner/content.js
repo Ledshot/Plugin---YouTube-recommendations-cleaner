@@ -40,6 +40,8 @@
   let observer = null;
   let countedRecommendationIds = new Set();
   let countedPageUrl = location.href;
+  let pendingBlockedCounts = { videos: 0, shorts: 0, livestreams: 0 };
+  let persistingBlockedCounts = false;
 
   function debugLog(...args) {
     if (enableddebug) console.log("[Recommendation Cleaner]", ...args);
@@ -686,18 +688,29 @@
   }
 
   function persistBlockedRecommendationCounts(increments) {
-    if (!Object.values(increments).some(value => value > 0)) return;
+    Object.keys(pendingBlockedCounts).forEach(category => {
+      pendingBlockedCounts[category] += Math.max(0, Number(increments[category]) || 0);
+    });
+    if (persistingBlockedCounts || !Object.values(pendingBlockedCounts).some(value => value > 0)) return;
+
+    persistingBlockedCounts = true;
     chrome.storage.local.get({
       blockedRecommendationCounts: { videos: 0, shorts: 0, livestreams: 0 }
     }, result => {
       const current = result.blockedRecommendationCounts || {};
+      const pending = pendingBlockedCounts;
+      pendingBlockedCounts = { videos: 0, shorts: 0, livestreams: 0 };
       chrome.storage.local.set({
         blockedRecommendationCounts: {
-          videos: Math.max(0, Number(current.videos) || 0) + increments.videos,
-          shorts: Math.max(0, Number(current.shorts) || 0) + increments.shorts,
-          livestreams: Math.max(0, Number(current.livestreams) || 0) + increments.livestreams
+          videos: Math.max(0, Number(current.videos) || 0) + pending.videos,
+          shorts: Math.max(0, Number(current.shorts) || 0) + pending.shorts,
+          livestreams: Math.max(0, Number(current.livestreams) || 0) + pending.livestreams
         }
       });
+      persistingBlockedCounts = false;
+      if (Object.values(pendingBlockedCounts).some(value => value > 0)) {
+        persistBlockedRecommendationCounts({ videos: 0, shorts: 0, livestreams: 0 });
+      }
     });
   }
 
