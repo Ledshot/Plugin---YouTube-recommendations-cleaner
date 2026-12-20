@@ -155,15 +155,37 @@ function applyTheme(theme) {
   themePreference.value = preference;
 }
 
+function getTallestTabHeight() {
+  const activePanel = tabPanels.find(panel => !panel.hidden);
+  if (!activePanel) return 0;
+
+  const currentBodyHeight = document.body.getBoundingClientRect().height;
+  const activePanelHeight = activePanel.getBoundingClientRect().height;
+  const panelHeights = tabPanels.map(panel => {
+    if (!panel.hidden) return panel.getBoundingClientRect().height;
+
+    panel.hidden = false;
+    panel.style.visibility = "hidden";
+    panel.style.position = "absolute";
+    const height = panel.getBoundingClientRect().height;
+    panel.hidden = true;
+    panel.style.removeProperty("visibility");
+    panel.style.removeProperty("position");
+    return height;
+  });
+
+  return Math.ceil(currentBodyHeight - activePanelHeight + Math.max(...panelHeights));
+}
+
 function openSettings() {
-  document.body.classList.add("settings-open");
+  document.body.style.minHeight = `${getTallestTabHeight()}px`;
   settingsWindow.hidden = false;
   closeSettingsButton.focus();
 }
 
 function closeSettings() {
   settingsWindow.hidden = true;
-  document.body.classList.remove("settings-open");
+  document.body.style.removeProperty("min-height");
   openSettingsButton.focus();
 }
 
