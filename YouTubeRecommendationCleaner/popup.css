@@ -402,3 +402,31 @@ header { position: relative; padding-right: 38px; }
   flex: 0 0 auto;
   margin-top: 8px;
 }
+
+
+/* Stats for Nerds settings view. */
+.stats-entry { border-top: 1px solid var(--border); margin-top: 10px; }
+.stats-open-button {
+  display: flex; width: 100%; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 11px 2px; border: 0; color: var(--text);
+  background: transparent; text-align: left; cursor: pointer; font: inherit;
+}
+.stats-open-button span:first-child { display: flex; flex-direction: column; gap: 3px; }
+.stats-open-button strong { font-size: 12px; }
+.stats-open-button small { color: var(--muted); font-size: 10px; }
+.stats-chevron { color: var(--muted); font-size: 23px; line-height: 1; }
+.stats-open-button:hover, .stats-back-button:hover { background: var(--surface-hover); }
+.stats-back-button {
+  padding: 6px 8px; border: 0; border-radius: 6px; color: var(--text);
+  background: transparent; cursor: pointer; font: inherit; font-size: 11px;
+}
+.stats-screen h3 { margin: 16px 0 5px; color: var(--text); font-size: 14px; }
+.stats-screen .hint { margin: 0 0 14px; }
+.stats-count-list { margin: 0; border-top: 1px solid var(--border); }
+.stats-count-list > div {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 12px 2px; border-bottom: 1px solid var(--border);
+}
+.stats-count-list dt { color: var(--text); font-size: 12px; }
+.stats-count-list dd { margin: 0; color: var(--text); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stats-count-list .stats-total dt, .stats-count-list .stats-total dd { font-weight: 700; }

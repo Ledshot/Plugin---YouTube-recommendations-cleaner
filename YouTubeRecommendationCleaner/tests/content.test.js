@@ -610,6 +610,185 @@ describe("Shorts filtering", () => {
   });
 });
 
+
+describe("blocked recommendation statistics", () => {
+  function addBlockedCard(href, badge = "") {
+    const card = makeCard({ badge });
+    const link = document.createElement("a");
+    link.href = href;
+    link.textContent = "Recommendation";
+    card.append(link);
+    card.classList.add(api.HIDDEN_CLASS);
+    document.body.append(card);
+    return card;
+  }
+
+  it("counts each blocked video only once across repeated evaluations", () => {
+    chrome.storage.local.set.mockClear();
+    addBlockedCard("/watch?v=video-1");
+
+    expect(api.countBlockedRecommendations()).toEqual({
+      videos: 1, shorts: 0, livestreams: 0
+    });
+    expect(api.countBlockedRecommendations()).toEqual({
+      videos: 0, shorts: 0, livestreams: 0
+    });
+    expect(chrome.storage.local.set).toHaveBeenCalledTimes(1);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      blockedRecommendationCounts: { videos: 1, shorts: 0, livestreams: 0 }
+    });
+  });
+
+  it("classifies blocked Shorts and livestreams separately", () => {
+    chrome.storage.local.set.mockClear();
+    addBlockedCard("/shorts/short-1");
+    addBlockedCard("/watch?v=live-1", "LIVE");
+
+    expect(api.countBlockedRecommendations()).toEqual({
+      videos: 0, shorts: 1, livestreams: 1
+    });
+  });
+
+  it("counts livestreams at the point feed filtering blocks them", () => {
+    chrome.storage.local.set.mockClear();
+    const card = makeCard({ badge: "LIVE" });
+    const link = document.createElement("a");
+    link.href = "/watch?v=live-feed-1";
+    card.append(link);
+
+    api.filterFeedCards([card]);
+
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      blockedRecommendationCounts: { videos: 0, shorts: 0, livestreams: 1 }
+    });
+  });
+
+  it("counts a blocked livestream even when its renderer has no video link or ID", () => {
+    chrome.storage.local.set.mockClear();
+    const card = makeCard({ badge: "LIVE" });
+
+    api.filterFeedCards([card]);
+
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      blockedRecommendationCounts: { videos: 0, shorts: 0, livestreams: 1 }
+    });
+  });
+
+  it("counts a blocked VOD as a video without requiring a video ID", () => {
+    chrome.storage.local.set.mockClear();
+    const card = makeCard({ badge: "Streamed 3 days ago" });
+
+    api.filterFeedCards([card]);
+
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      blockedRecommendationCounts: { videos: 1, shorts: 0, livestreams: 0 }
+    });
+  });
+
+  it("counts a blocked Shorts card without an extractable video ID", () => {
+    chrome.storage.local.set.mockClear();
+    const card = document.createElement("ytd-reel-item-renderer");
+
+    expect(api.recordBlockedRecommendation(card, "shorts")).toBe(true);
+    expect(api.recordBlockedRecommendation(card, "shorts")).toBe(false);
+    expect(chrome.storage.local.set).toHaveBeenCalledTimes(1);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      blockedRecommendationCounts: { videos: 0, shorts: 1, livestreams: 0 }
+    });
+  });
+
+  it("filters and counts Shorts rendered as reel items in search results", () => {
+    chrome.storage.local.set.mockClear();
+    window.history.pushState({}, "", "/results?search_query=example");
+    const card = document.createElement("ytd-reel-item-renderer");
+    const shortsLink = document.createElement("a");
+    shortsLink.href = "/shorts/search-short-1";
+    const channelLink = document.createElement("a");
+    channelLink.href = "/channel/UCblocked";
+    channelLink.textContent = "Blocked channel";
+    card.append(shortsLink, channelLink);
+    document.body.append(card);
+
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsPolicy = 1;
+    api.applyShortsFiltering();
+
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      blockedRecommendationCounts: { videos: 0, shorts: 1, livestreams: 0 }
+    });
+  });
+
+  it("filters and counts reel-item Shorts inside the homepage Shorts shelf", () => {
+    chrome.storage.local.set.mockClear();
+    window.history.pushState({}, "", "/");
+    const shelf = document.createElement("ytd-reel-shelf-renderer");
+    const title = document.createElement("h2");
+    title.id = "title";
+    title.textContent = "Shorts";
+    const card = document.createElement("ytd-reel-item-renderer");
+    const shortsLink = document.createElement("a");
+    shortsLink.href = "/shorts/home-short-1";
+    const channelLink = document.createElement("a");
+    channelLink.href = "/channel/UCblocked";
+    channelLink.textContent = "Blocked channel";
+    card.append(shortsLink, channelLink);
+    shelf.append(title, card);
+    document.body.append(shelf);
+
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsPolicy = 1;
+    api.applyShortsFiltering();
+
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      blockedRecommendationCounts: { videos: 0, shorts: 1, livestreams: 0 }
+    });
+  });
+
+  it("counts Shorts links when a shelf uses an unrecognised card renderer", () => {
+    chrome.storage.local.set.mockClear();
+    window.history.pushState({}, "", "/");
+    const shelf = document.createElement("ytd-rich-section-renderer");
+    const title = document.createElement("h2");
+    title.id = "title";
+    title.textContent = "Shorts";
+    const shortsLink = document.createElement("a");
+    shortsLink.href = "/shorts/unrecognised-renderer-short";
+    shelf.append(title, shortsLink);
+    document.body.append(shelf);
+
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsPolicy = 1;
+    api.applyShortsFiltering();
+
+    expect(shelf.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      blockedRecommendationCounts: { videos: 0, shorts: 1, livestreams: 0 }
+    });
+  });
+
+  it("counts the same video again after navigating to a different page", () => {
+    chrome.storage.local.set.mockClear();
+    addBlockedCard("/watch?v=video-1");
+    api.countBlockedRecommendations();
+
+    window.history.pushState({}, "", "/feed/subscriptions");
+    api.evaluate();
+    const recommendationOnNewPage = addBlockedCard("/watch?v=video-1");
+    api.countBlockedRecommendations();
+
+    expect(recommendationOnNewPage.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(chrome.storage.local.set).toHaveBeenCalledTimes(2);
+    expect(chrome.storage.local.set).toHaveBeenLastCalledWith({
+      blockedRecommendationCounts: { videos: 2, shorts: 0, livestreams: 0 }
+    });
+  });
+});
+
 describe("diagnostics and scheduling", () => {
   it("only writes debug output when debug logging is enabled", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});

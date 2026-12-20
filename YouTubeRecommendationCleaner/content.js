@@ -29,7 +29,7 @@
     cardSelector: "yt-lockup-view-model",
     feedCardSelector: "ytd-rich-item-renderer, ytd-video-renderer, yt-lockup-view-model",
     shortsShelfSelector: "ytd-reel-shelf-renderer, ytd-rich-shelf-renderer, ytd-rich-section-renderer, ytd-item-section-renderer.ytGridShelfViewModelHost, .ytGridShelfViewModelHost",
-    shortsCardSelector: "yt-lockup-view-model, ytd-compact-video-renderer, ytd-video-renderer, ytm-shorts-lockup-view-model-v2",
+    shortsCardSelector: "yt-lockup-view-model, ytd-compact-video-renderer, ytd-video-renderer, ytd-reel-item-renderer, ytm-shorts-lockup-view-model-v2",
     ...DEFAULT_RULES
   };
 
@@ -38,6 +38,12 @@
   let enableddebug = false;
   let scheduled = false;
   let observer = null;
+  let countedRecommendationIds = new Set();
+  let countedRecommendationElements = new WeakSet();
+  let countedPageUrl = location.href;
+  let storedBlockedCounts = { videos: 0, shorts: 0, livestreams: 0 };
+  let blockedCountsLoaded = false;
+  let pendingBlockedCounts = { videos: 0, shorts: 0, livestreams: 0 };
 
   function debugLog(...args) {
     if (enableddebug) console.log("[Recommendation Cleaner]", ...args);
@@ -365,9 +371,11 @@
 
       if (isLiveStream(card) && !isLivestreamAllowed(card)) {
         card.classList.add(HIDDEN_CLASS);
+        recordBlockedRecommendation(card, "livestreams");
         debugLog("Hid current livestream or Station from feed", getCardChannel(card));
       } else if (CONFIG.filterVods && isVod(card)) {
         card.classList.add(HIDDEN_CLASS);
+        recordBlockedRecommendation(card, "videos");
         debugLog("Hid past livestream VOD from feed");
       }
     });
@@ -416,6 +424,13 @@
     if (!sidebar) return [];
     return [...sidebar.querySelectorAll(CONFIG.shortsCardSelector)]
       .filter(card => hasShortsLink(card));
+  }
+
+  function getShortsSearchCards() {
+    if (location.pathname !== "/results") return [];
+    return [...document.querySelectorAll(
+      "ytd-reel-item-renderer, ytd-rich-item-renderer, ytd-video-renderer, yt-lockup-view-model, ytm-shorts-lockup-view-model-v2"
+    )].filter(card => !card.closest(CONFIG.sidebarSelector) && hasShortsLink(card));
   }
 
   // Shorts can be rendered as a reel shelf in Watch next rather than as
@@ -580,6 +595,7 @@
     const enabled = CONFIG.enabledShortsFiltering;
     const policy = CONFIG.shortsPolicy;
     const sidebarCards = getShortsSidebarCards();
+    const searchCards = getShortsSearchCards();
     const sidebarShelves = getShortsSidebarShelves();
     const shelves = getShortsShelves();
     const navLinks = getShortsNavigationLinks();
@@ -596,20 +612,34 @@
 
     // Clear previous decisions first so changing policy or disabling filtering
     // restores elements that are still present in the DOM.
-    [...sidebarCards, ...sidebarShelves, ...shelves, ...navLinks, ...playablesLinks, ...exploreMusicLinks, ...exploreMoviesLinks, ...exploreLiveLinks, ...exploreGamingLinks, ...explorePodcastsLinks, ...exploreMembershipsLinks, ...musicLinks, ...kidsLinks, ...labsLinks].forEach(element => {
+    [...sidebarCards, ...searchCards, ...sidebarShelves, ...shelves, ...navLinks, ...playablesLinks, ...exploreMusicLinks, ...exploreMoviesLinks, ...exploreLiveLinks, ...exploreGamingLinks, ...explorePodcastsLinks, ...exploreMembershipsLinks, ...musicLinks, ...kidsLinks, ...labsLinks].forEach(element => {
       element.classList.remove(HIDDEN_CLASS);
     });
 
     if (enabled) {
-      sidebarCards.forEach(card => {
-        if (!isShortsChannelAllowed(card)) card.classList.add(HIDDEN_CLASS);
+      [...sidebarCards, ...searchCards].forEach(card => {
+        if (!isShortsChannelAllowed(card)) {
+          card.classList.add(HIDDEN_CLASS);
+          recordBlockedRecommendation(card, "shorts");
+        }
       });
       [...sidebarShelves, ...shelves].forEach(shelf => {
         const shortsCards = [...shelf.querySelectorAll(CONFIG.shortsCardSelector)]
           .filter(card => hasShortsLink(card));
         shortsCards.forEach(card => {
-          if (!isShortsChannelAllowed(card)) card.classList.add(HIDDEN_CLASS);
+          if (!isShortsChannelAllowed(card)) {
+            card.classList.add(HIDDEN_CLASS);
+            recordBlockedRecommendation(card, "shorts");
+          }
         });
+        if (!shortsCards.length) {
+          // Some Shorts shelves have changed their card renderer without
+          // changing their /shorts/ links. If the shelf is blocked, count
+          // those individual recommendations directly from their anchors.
+          [...shelf.querySelectorAll('a[href]')]
+            .filter(link => isShortsUrl(link.getAttribute("href")))
+            .forEach(link => recordBlockedRecommendation(link, "shorts"));
+        }
         if (!shortsCards.some(isShortsChannelAllowed)) shelf.classList.add(HIDDEN_CLASS);
       });
     }
@@ -633,6 +663,7 @@
       sidebarCards: sidebarCards.length, sidebarShelves: sidebarShelves.length,
       shelves: shelves.length, navigationLinks: navLinks.length,
       playablesNavigationLinks: playablesLinks.length,
+      searchShortsCards: searchCards.length,
       hidePlayablesNavigation: CONFIG.hidePlayablesNavigation
     });
   }
@@ -646,8 +677,104 @@
       : (sorted[middle - 1] + sorted[middle]) / 2;
   }
 
+  function getRecommendationIdentity(card) {
+    const directId = card.getAttribute("video-id") ||
+      card.getAttribute("data-video-id") ||
+      card.querySelector("[video-id], [data-video-id]")?.getAttribute("video-id") ||
+      card.querySelector("[data-video-id]")?.getAttribute("data-video-id");
+    if (directId) return directId;
+
+    const links = [
+      ...(card.matches?.("a[href]") ? [card] : []),
+      ...card.querySelectorAll("a[href]")
+    ];
+    for (const link of links) {
+      try {
+        const url = new URL(link.getAttribute("href"), location.origin);
+        const videoId = url.searchParams.get("v") ||
+          url.pathname.match(/^\/(?:shorts|live|embed)\/([^/?]+)/)?.[1];
+        if (videoId) return videoId;
+      } catch {
+        // Ignore malformed YouTube links and inspect the remaining anchors.
+      }
+    }
+    return null;
+  }
+
+  function persistBlockedRecommendationCounts(increments) {
+    Object.keys(pendingBlockedCounts).forEach(category => {
+      pendingBlockedCounts[category] += Math.max(0, Number(increments[category]) || 0);
+    });
+    if (!blockedCountsLoaded || !Object.values(pendingBlockedCounts).some(value => value > 0)) return;
+
+    Object.keys(storedBlockedCounts).forEach(category => {
+      storedBlockedCounts[category] += pendingBlockedCounts[category];
+    });
+    pendingBlockedCounts = { videos: 0, shorts: 0, livestreams: 0 };
+    chrome.storage.local.set({
+      blockedRecommendationCounts: { ...storedBlockedCounts }
+    });
+  }
+
+  function recordBlockedRecommendation(card, category) {
+    if (!card || !["videos", "shorts", "livestreams"].includes(category)) return false;
+
+    const videoId = getRecommendationIdentity(card);
+    if (videoId) {
+      if (countedRecommendationIds.has(videoId)) return false;
+      countedRecommendationIds.add(videoId);
+    } else {
+      // Some YouTube renderer variants expose no usable video link or ID.
+      // Still count the blocked card, deduplicating repeated evaluations of
+      // the same DOM element rather than silently dropping the statistic.
+      if (countedRecommendationElements.has(card)) return false;
+      countedRecommendationElements.add(card);
+    }
+
+    const increments = { videos: 0, shorts: 0, livestreams: 0 };
+    increments[category] = 1;
+    persistBlockedRecommendationCounts(increments);
+    debugLog("Recorded blocked recommendation", { category, videoId, renderer: card.tagName });
+    return true;
+  }
+
+  function countBlockedRecommendations() {
+    const selectors = [
+      "yt-lockup-view-model", "ytd-rich-item-renderer", "ytd-video-renderer",
+      "ytd-compact-video-renderer", "ytd-reel-item-renderer", "ytm-shorts-lockup-view-model-v2"
+    ].join(", ");
+    const cards = [...document.querySelectorAll(selectors)];
+    const increments = { videos: 0, shorts: 0, livestreams: 0 };
+
+    cards.forEach(card => {
+      const hiddenCard = card.classList.contains(HIDDEN_CLASS)
+        ? card
+        : card.closest("." + HIDDEN_CLASS);
+      if (!hiddenCard) return;
+
+      const videoId = getRecommendationIdentity(card);
+      if ((videoId && countedRecommendationIds.has(videoId)) ||
+          (!videoId && countedRecommendationElements.has(card))) return;
+      const links = [...card.querySelectorAll('a[href]')];
+      const isShort = links.some(link => isShortsUrl(link.getAttribute("href")));
+      const category = isLiveStream(card) || isLiveStream(hiddenCard)
+        ? "livestreams"
+        : isShort ? "shorts" : "videos";
+      if (recordBlockedRecommendation(card, category)) increments[category]++;
+    });
+
+    // recordBlockedRecommendation persists each newly discovered item itself.
+    // Do not persist the aggregate again here or every discovered item is doubled.
+    return increments;
+  }
+
   function evaluate() {
     scheduled = false;
+    if (countedPageUrl !== location.href) {
+      countedPageUrl = location.href;
+      countedRecommendationIds.clear();
+      countedRecommendationElements = new WeakSet();
+    }
     const cards = getCards();
     const feedCards = getFeedCards();
 
@@ -666,16 +793,19 @@
     // otherwise the generic reset would undo Shorts sidebar hiding.
     cards.forEach(card => card.classList.remove(HIDDEN_CLASS));
     applyShortsFiltering();
+    countBlockedRecommendations();
 
     const comparisonCards = cards.filter(card => {
       if (isLiveStream(card)) {
         card.classList.add(HIDDEN_CLASS);
+        recordBlockedRecommendation(card, "livestreams");
         debugLog("Hid current livestream or Station");
         return false;
       }
 
       if (CONFIG.filterVods && isVod(card)) {
         card.classList.add(HIDDEN_CLASS);
+        recordBlockedRecommendation(card, "videos");
         debugLog("Hid past livestream VOD");
         return false;
       }
@@ -684,7 +814,10 @@
     });
 
     // The master Filtering switch controls performance-based Watch next filtering only.
-    if (!enabledfiltering) return;
+    if (!enabledfiltering) {
+      countBlockedRecommendations();
+      return;
+    }
 
     const records = comparisonCards.map(card => ({ card, data: getCardMetadata(card) }));
     const comparisonPopulation = records.filter(record => record.data !== null);
@@ -731,6 +864,7 @@
 
       if (belowAbsoluteThreshold && belowRelativeThreshold) {
         record.card.classList.add(HIDDEN_CLASS);
+        recordBlockedRecommendation(record.card, "videos");
         debugLog("Hid low-performing recommendation", {
           views: record.data.views,
           ageHours: Math.round(record.data.ageHours),
@@ -739,6 +873,7 @@
         });
       }
     });
+    countBlockedRecommendations();
   }
 
   function scheduleEvaluation() {
@@ -775,8 +910,21 @@
     hidePlayablesNavigation: true,
     hideYoutubeMusicNavigation: false,
     hideYoutubeKidsNavigation: false,
-    hideYoutubeLabsNavigation: false
+    hideYoutubeLabsNavigation: false,
+    blockedRecommendationCounts: { videos: 0, shorts: 0, livestreams: 0 }
   }, result => {
+    const savedCounts = result.blockedRecommendationCounts || {};
+    storedBlockedCounts = {
+      videos: Math.max(0, Number(savedCounts.videos) || 0),
+      shorts: Math.max(0, Number(savedCounts.shorts) || 0),
+      livestreams: Math.max(0, Number(savedCounts.livestreams) || 0)
+    };
+    blockedCountsLoaded = true;
+    if (Object.values(pendingBlockedCounts).some(value => value > 0)) {
+      const pending = pendingBlockedCounts;
+      pendingBlockedCounts = { videos: 0, shorts: 0, livestreams: 0 };
+      persistBlockedRecommendationCounts(pending);
+    }
     enabledfiltering = result.enabledFiltering !== false;
     enableddebug = result.enabledDebug === true;
     applySettings(result);
@@ -875,6 +1023,7 @@
       isShortsShelf,
       getShortsShelves,
       getShortsSidebarCards,
+      getShortsSearchCards,
       getShortsSidebarShelves,
       getShortsSearchFilter,
       getShortsNavigationLinks,
@@ -886,6 +1035,9 @@
       updateMoreFromYouTubeSectionVisibility,
       applyShortsFiltering,
       median,
+      getRecommendationIdentity,
+      recordBlockedRecommendation,
+      countBlockedRecommendations,
       evaluate,
       scheduleEvaluation,
       startObserver,

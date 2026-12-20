@@ -30,6 +30,7 @@
           <button id="close-settings" class="settings-close" type="button" aria-label="Close settings">×</button>
         </div>
         <div class="settings-content">
+        <div id="settings-main-view">
         <section class="general-settings" aria-labelledby="general-settings-title">
           <h3 id="general-settings-title">General</h3>
           <div class="setting theme-setting">
@@ -74,11 +75,28 @@
             </ul>
           </div>
         </details>
+        <section class="stats-entry" aria-label="Recommendation statistics">
+          <button id="open-stats" class="stats-open-button" type="button">
+            <span><strong>Stats for Nerds</strong><small>See how many recommendations have been blocked</small></span>
+            <span class="stats-chevron" aria-hidden="true">›</span>
+          </button>
+        </section>
         <section class="toggle-row debug-row settings-debug-row">
           <div><strong>Developer mode</strong><span class="status-debug">Loading…</span></div>
           <label class="switch" aria-label="Enable developer mode"><input class="enabled-debug" type="checkbox"><span class="switch-track"></span></label>
         </section>
         </div>
+        <section id="stats-screen" class="stats-screen" aria-labelledby="stats-title" hidden>
+          <button id="back-to-settings" class="stats-back-button" type="button">‹ Back to Settings</button>
+          <h3 id="stats-title">Stats for Nerds</h3>
+          <p class="hint">A running total of recommendations blocked by Recommendation Cleaner.</p>
+          <dl class="stats-count-list">
+            <div><dt>Videos blocked</dt><dd id="stats-videos">0</dd></div>
+            <div><dt>Shorts blocked</dt><dd id="stats-shorts">0</dd></div>
+            <div><dt>Livestreams blocked</dt><dd id="stats-livestreams">0</dd></div>
+            <div class="stats-total"><dt>Total blocked</dt><dd id="stats-total">0</dd></div>
+          </dl>
+        </section>
         <div class="settings-watermark">
           <div class="settings-watermark-brand">
             <img class="footer-logo" src="assets/panda-logo.svg" alt="" aria-hidden="true">
