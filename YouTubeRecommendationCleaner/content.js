@@ -632,6 +632,14 @@
             recordBlockedRecommendation(card, "shorts");
           }
         });
+        if (!shortsCards.length) {
+          // Some Shorts shelves have changed their card renderer without
+          // changing their /shorts/ links. If the shelf is blocked, count
+          // those individual recommendations directly from their anchors.
+          [...shelf.querySelectorAll('a[href]')]
+            .filter(link => isShortsUrl(link.getAttribute("href")))
+            .forEach(link => recordBlockedRecommendation(link, "shorts"));
+        }
         if (!shortsCards.some(isShortsChannelAllowed)) shelf.classList.add(HIDDEN_CLASS);
       });
     }
@@ -676,7 +684,11 @@
       card.querySelector("[data-video-id]")?.getAttribute("data-video-id");
     if (directId) return directId;
 
-    for (const link of card.querySelectorAll('a[href]')) {
+    const links = [
+      ...(card.matches?.("a[href]") ? [card] : []),
+      ...card.querySelectorAll("a[href]")
+    ];
+    for (const link of links) {
       try {
         const url = new URL(link.getAttribute("href"), location.origin);
         const videoId = url.searchParams.get("v") ||
