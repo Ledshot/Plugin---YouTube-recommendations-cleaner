@@ -354,6 +354,8 @@ header { position: relative; padding-right: 38px; }
 .settings-group-content .toggle-row + .toggle-row { border-top: 1px solid var(--border); }
 .settings-group-content .compact { padding: 9px 0; }
 .settings-dialog { overflow-y: auto; }
+.settings-dialog { scrollbar-width: none; }
+.settings-dialog::-webkit-scrollbar { display: none; }
 .settings-watermark { flex: 0 0 auto; margin-top: auto; }
 
 /* Menu service icons mirror the glyphs used in YouTube's navigation. */
@@ -373,3 +375,30 @@ header { position: relative; padding-right: 38px; }
   color: #60656b;
 }
 .menu-setting-icon path[d*="M8 5v14"] { fill: currentColor; stroke: none; }
+
+
+
+/* Settings uses the app's normal width and the tallest tab's available height. */
+.settings-dialog { padding: 12px; }
+.settings-dialog-header { margin-bottom: 10px; }
+.menu-blocking-settings { margin-top: 12px; }
+.settings-group-summary { padding-top: 8px; padding-bottom: 8px; }
+.settings-group-summary::after { top: 13px; }
+.settings-group-content .compact { padding: 7px 0; }
+.settings-watermark { padding-top: 8px; }
+
+
+/* Keep the Settings title and footer visible while the settings content scrolls. */
+.settings-dialog { overflow: hidden; }
+.settings-dialog-header { flex: 0 0 auto; }
+.settings-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.settings-content::-webkit-scrollbar { display: none; }
+.settings-watermark {
+  flex: 0 0 auto;
+  margin-top: 8px;
+}
