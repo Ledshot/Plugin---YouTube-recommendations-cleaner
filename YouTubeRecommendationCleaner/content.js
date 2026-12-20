@@ -38,6 +38,8 @@
   let enableddebug = false;
   let scheduled = false;
   let observer = null;
+  let countedRecommendationIds = new Set();
+  let countedPageUrl = location.href;
 
   function debugLog(...args) {
     if (enableddebug) console.log("[Recommendation Cleaner]", ...args);
@@ -646,8 +648,68 @@
       : (sorted[middle - 1] + sorted[middle]) / 2;
   }
 
+  function getRecommendationIdentity(card) {
+    for (const link of card.querySelectorAll('a[href]')) {
+      try {
+        const url = new URL(link.getAttribute("href"), location.origin);
+        const videoId = url.searchParams.get("v") ||
+          url.pathname.match(/^\\/(?:shorts|live|embed)\\/([^/?]+)/)?.[1];
+        if (videoId) return videoId;
+      } catch {
+        // Ignore malformed YouTube links and inspect the remaining anchors.
+      }
+    }
+    return null;
+  }
+
+  function countBlockedRecommendations() {
+    const selectors = [
+      "yt-lockup-view-model", "ytd-rich-item-renderer", "ytd-video-renderer",
+      "ytd-compact-video-renderer", "ytm-shorts-lockup-view-model-v2"
+    ].join(", ");
+    const cards = [...document.querySelectorAll(selectors)];
+    const increments = { videos: 0, shorts: 0, livestreams: 0 };
+
+    cards.forEach(card => {
+      const hiddenCard = card.classList.contains(HIDDEN_CLASS)
+        ? card
+        : card.closest("." + HIDDEN_CLASS);
+      if (!hiddenCard) return;
+
+      const videoId = getRecommendationIdentity(card);
+      if (!videoId || countedRecommendationIds.has(videoId)) return;
+      countedRecommendationIds.add(videoId);
+
+      const links = [...card.querySelectorAll('a[href]')];
+      const isShort = links.some(link => isShortsUrl(link.getAttribute("href")));
+      if (isLiveStream(card) || isLiveStream(hiddenCard)) increments.livestreams++;
+      else if (isShort) increments.shorts++;
+      else increments.videos++;
+    });
+
+    if (Object.values(increments).some(value => value > 0)) {
+      chrome.storage.local.get({
+        blockedRecommendationCounts: { videos: 0, shorts: 0, livestreams: 0 }
+      }, result => {
+        const current = result.blockedRecommendationCounts || {};
+        chrome.storage.local.set({
+          blockedRecommendationCounts: {
+            videos: Math.max(0, Number(current.videos) || 0) + increments.videos,
+            shorts: Math.max(0, Number(current.shorts) || 0) + increments.shorts,
+            livestreams: Math.max(0, Number(current.livestreams) || 0) + increments.livestreams
+          }
+        });
+      });
+    }
+    return increments;
+  }
+
   function evaluate() {
     scheduled = false;
+    if (countedPageUrl !== location.href) {
+      countedPageUrl = location.href;
+      countedRecommendationIds.clear();
+    }
     const cards = getCards();
     const feedCards = getFeedCards();
 
@@ -666,6 +728,7 @@
     // otherwise the generic reset would undo Shorts sidebar hiding.
     cards.forEach(card => card.classList.remove(HIDDEN_CLASS));
     applyShortsFiltering();
+    countBlockedRecommendations();
 
     const comparisonCards = cards.filter(card => {
       if (isLiveStream(card)) {
@@ -684,7 +747,10 @@
     });
 
     // The master Filtering switch controls performance-based Watch next filtering only.
-    if (!enabledfiltering) return;
+    if (!enabledfiltering) {
+      countBlockedRecommendations();
+      return;
+    }
 
     const records = comparisonCards.map(card => ({ card, data: getCardMetadata(card) }));
     const comparisonPopulation = records.filter(record => record.data !== null);
@@ -739,6 +805,7 @@
         });
       }
     });
+    countBlockedRecommendations();
   }
 
   function scheduleEvaluation() {
@@ -886,6 +953,8 @@
       updateMoreFromYouTubeSectionVisibility,
       applyShortsFiltering,
       median,
+      getRecommendationIdentity,
+      countBlockedRecommendations,
       evaluate,
       scheduleEvaluation,
       startObserver,
