@@ -375,8 +375,12 @@ header { position: relative; padding-right: 38px; }
 .menu-setting-icon path[d*="M8 5v14"] { fill: currentColor; stroke: none; }
 
 
-/* Give the settings overlay a consistent viewport regardless of the active tab. */
-body.settings-open {
-  width: 420px;
-  min-height: 620px;
-}
+
+/* Settings uses the app's normal width and the tallest tab's available height. */
+.settings-dialog { padding: 12px; }
+.settings-dialog-header { margin-bottom: 10px; }
+.menu-blocking-settings { margin-top: 12px; }
+.settings-group-summary { padding-top: 8px; padding-bottom: 8px; }
+.settings-group-summary::after { top: 13px; }
+.settings-group-content .compact { padding: 7px 0; }
+.settings-watermark { padding-top: 8px; }
