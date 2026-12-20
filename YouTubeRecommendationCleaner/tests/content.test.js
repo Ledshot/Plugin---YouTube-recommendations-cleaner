@@ -610,6 +610,56 @@ describe("Shorts filtering", () => {
   });
 });
 
+
+describe("blocked recommendation statistics", () => {
+  function addBlockedCard(href, badge = "") {
+    const card = makeCard({ badge });
+    const link = document.createElement("a");
+    link.href = href;
+    link.textContent = "Recommendation";
+    card.append(link);
+    card.classList.add(api.HIDDEN_CLASS);
+    document.body.append(card);
+    return card;
+  }
+
+  it("counts each blocked video only once across repeated evaluations", () => {
+    addBlockedCard("/watch?v=video-1");
+
+    expect(api.countBlockedRecommendations()).toEqual({
+      videos: 1, shorts: 0, livestreams: 0
+    });
+    expect(api.countBlockedRecommendations()).toEqual({
+      videos: 0, shorts: 0, livestreams: 0
+    });
+    expect(chrome.storage.local.set).toHaveBeenCalledTimes(1);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      blockedRecommendationCounts: { videos: 1, shorts: 0, livestreams: 0 }
+    });
+  });
+
+  it("classifies blocked Shorts and livestreams separately", () => {
+    addBlockedCard("/shorts/short-1");
+    addBlockedCard("/watch?v=live-1", "LIVE");
+
+    expect(api.countBlockedRecommendations()).toEqual({
+      videos: 0, shorts: 1, livestreams: 1
+    });
+  });
+
+  it("counts the same video again after navigating to a different page", () => {
+    addBlockedCard("/watch?v=video-1");
+    api.countBlockedRecommendations();
+
+    window.history.pushState({}, "", "/feed/subscriptions");
+    api.evaluate();
+
+    expect(api.countBlockedRecommendations()).toEqual({
+      videos: 1, shorts: 0, livestreams: 0
+    });
+  });
+});
+
 describe("diagnostics and scheduling", () => {
   it("only writes debug output when debug logging is enabled", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
