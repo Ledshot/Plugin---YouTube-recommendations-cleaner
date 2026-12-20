@@ -686,6 +686,33 @@ describe("blocked recommendation statistics", () => {
     });
   });
 
+  it("filters and counts reel-item Shorts inside the homepage Shorts shelf", () => {
+    chrome.storage.local.set.mockClear();
+    window.history.pushState({}, "", "/");
+    const shelf = document.createElement("ytd-reel-shelf-renderer");
+    const title = document.createElement("h2");
+    title.id = "title";
+    title.textContent = "Shorts";
+    const card = document.createElement("ytd-reel-item-renderer");
+    const shortsLink = document.createElement("a");
+    shortsLink.href = "/shorts/home-short-1";
+    const channelLink = document.createElement("a");
+    channelLink.href = "/channel/UCblocked";
+    channelLink.textContent = "Blocked channel";
+    card.append(shortsLink, channelLink);
+    shelf.append(title, card);
+    document.body.append(shelf);
+
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsPolicy = 1;
+    api.applyShortsFiltering();
+
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      blockedRecommendationCounts: { videos: 0, shorts: 1, livestreams: 0 }
+    });
+  });
+
   it("counts the same video again after navigating to a different page", () => {
     chrome.storage.local.set.mockClear();
     addBlockedCard("/watch?v=video-1");
