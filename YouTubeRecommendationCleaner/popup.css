@@ -245,7 +245,6 @@ footer {
 :root[data-theme="system"] .tab-button:focus-visible { outline-color: #8ab4f8; }
 :root[data-theme="system"] .tab-panel h2 { color: #e8eaed; }
 :root[data-theme="system"] #status-filtering,
-:root[data-theme="system"] .status-debug,
 :root[data-theme="system"] #custom-rules-status { color: #81c995 !important; }
 :root[data-theme="system"] #shorts-strictness { accent-color: #8ab4f8; }
 :root[data-theme="system"] .whitelist-summary span { color: #9aa0a6; }
@@ -292,7 +291,6 @@ footer {
 :root[data-theme="dark"] .tab-button:focus-visible { outline-color: #8ab4f8; }
 :root[data-theme="dark"] .tab-panel h2 { color: #e8eaed; }
 :root[data-theme="dark"] #status-filtering,
-:root[data-theme="dark"] .status-debug,
 :root[data-theme="dark"] #custom-rules-status { color: #81c995 !important; }
 :root[data-theme="dark"] #shorts-strictness { accent-color: #8ab4f8; }
 :root[data-theme="dark"] .whitelist-summary span { color: #9aa0a6; }
@@ -320,8 +318,8 @@ header { position: relative; padding-right: 38px; }
 .settings-debug-row { margin-top: 5px; }
 .settings-watermark { display: flex; align-items: center; gap: 7px; padding-top: 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11px; }
 .settings-watermark .footer-logo { width: 25px; height: 25px; opacity: .9; }
-:root { --text: #202124; --muted: #5f6368; --surface: #fff; --surface-hover: #f1f3f4; --border: #e8eaed; }
-:root[data-theme="dark"] { color-scheme: dark; --text: #e8eaed; --muted: #9aa0a6; --surface: #202124; --surface-hover: #292a2d; --border: #3c4043; }
+:root { --text: #202124; --muted: #5f6368; --status-on: #188038; --surface: #fff; --surface-hover: #f1f3f4; --border: #e8eaed; }
+:root[data-theme="dark"] { color-scheme: dark; --text: #e8eaed; --muted: #9aa0a6; --status-on: #81c995; --surface: #202124; --surface-hover: #292a2d; --border: #3c4043; }
 :root[data-theme="light"] { color-scheme: light; --text: #202124; --muted: #5f6368; --surface: #fff; --surface-hover: #f1f3f4; --border: #e8eaed; }
 :root[data-theme="dark"] body { color: var(--text); background: var(--surface); }
 :root[data-theme="light"] body { color: var(--text); background: var(--surface); }

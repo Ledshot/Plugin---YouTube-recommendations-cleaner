@@ -144,7 +144,7 @@ function updateStatusDebug(value) {
   debugToggles.forEach(toggle => { toggle.checked = value; });
   debugStatuses.forEach(status => {
     status.textContent = value ? "On — developer tools enabled" : "Off — developer tools disabled";
-    status.style.color = value ? "#188038" : "#5f6368";
+    status.style.color = value ? "var(--status-on)" : "var(--muted)";
   });
 }
 
