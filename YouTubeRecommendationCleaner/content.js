@@ -763,7 +763,8 @@
       if (recordBlockedRecommendation(card, category)) increments[category]++;
     });
 
-    persistBlockedRecommendationCounts(increments);
+    // recordBlockedRecommendation persists each newly discovered item itself.
+    // Do not persist the aggregate again here or every discovered item is doubled.
     return increments;
   }
 
