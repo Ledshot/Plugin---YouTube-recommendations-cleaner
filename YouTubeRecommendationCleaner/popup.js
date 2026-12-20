@@ -156,12 +156,14 @@ function applyTheme(theme) {
 }
 
 function openSettings() {
+  document.body.classList.add("settings-open");
   settingsWindow.hidden = false;
   closeSettingsButton.focus();
 }
 
 function closeSettings() {
   settingsWindow.hidden = true;
+  document.body.classList.remove("settings-open");
   openSettingsButton.focus();
 }
 
