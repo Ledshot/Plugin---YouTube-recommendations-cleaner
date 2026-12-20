@@ -367,9 +367,11 @@
 
       if (isLiveStream(card) && !isLivestreamAllowed(card)) {
         card.classList.add(HIDDEN_CLASS);
+        recordBlockedRecommendation(card, "livestreams");
         debugLog("Hid current livestream or Station from feed", getCardChannel(card));
       } else if (CONFIG.filterVods && isVod(card)) {
         card.classList.add(HIDDEN_CLASS);
+        recordBlockedRecommendation(card, "videos");
         debugLog("Hid past livestream VOD from feed");
       }
     });
@@ -418,6 +420,13 @@
     if (!sidebar) return [];
     return [...sidebar.querySelectorAll(CONFIG.shortsCardSelector)]
       .filter(card => hasShortsLink(card));
+  }
+
+  function getShortsSearchCards() {
+    if (location.pathname !== "/results") return [];
+    return [...document.querySelectorAll(
+      "ytd-reel-item-renderer, ytd-rich-item-renderer, ytd-video-renderer, yt-lockup-view-model, ytm-shorts-lockup-view-model-v2"
+    )].filter(card => !card.closest(CONFIG.sidebarSelector) && hasShortsLink(card));
   }
 
   // Shorts can be rendered as a reel shelf in Watch next rather than as
@@ -582,6 +591,7 @@
     const enabled = CONFIG.enabledShortsFiltering;
     const policy = CONFIG.shortsPolicy;
     const sidebarCards = getShortsSidebarCards();
+    const searchCards = getShortsSearchCards();
     const sidebarShelves = getShortsSidebarShelves();
     const shelves = getShortsShelves();
     const navLinks = getShortsNavigationLinks();
@@ -598,19 +608,25 @@
 
     // Clear previous decisions first so changing policy or disabling filtering
     // restores elements that are still present in the DOM.
-    [...sidebarCards, ...sidebarShelves, ...shelves, ...navLinks, ...playablesLinks, ...exploreMusicLinks, ...exploreMoviesLinks, ...exploreLiveLinks, ...exploreGamingLinks, ...explorePodcastsLinks, ...exploreMembershipsLinks, ...musicLinks, ...kidsLinks, ...labsLinks].forEach(element => {
+    [...sidebarCards, ...searchCards, ...sidebarShelves, ...shelves, ...navLinks, ...playablesLinks, ...exploreMusicLinks, ...exploreMoviesLinks, ...exploreLiveLinks, ...exploreGamingLinks, ...explorePodcastsLinks, ...exploreMembershipsLinks, ...musicLinks, ...kidsLinks, ...labsLinks].forEach(element => {
       element.classList.remove(HIDDEN_CLASS);
     });
 
     if (enabled) {
-      sidebarCards.forEach(card => {
-        if (!isShortsChannelAllowed(card)) card.classList.add(HIDDEN_CLASS);
+      [...sidebarCards, ...searchCards].forEach(card => {
+        if (!isShortsChannelAllowed(card)) {
+          card.classList.add(HIDDEN_CLASS);
+          recordBlockedRecommendation(card, "shorts");
+        }
       });
       [...sidebarShelves, ...shelves].forEach(shelf => {
         const shortsCards = [...shelf.querySelectorAll(CONFIG.shortsCardSelector)]
           .filter(card => hasShortsLink(card));
         shortsCards.forEach(card => {
-          if (!isShortsChannelAllowed(card)) card.classList.add(HIDDEN_CLASS);
+          if (!isShortsChannelAllowed(card)) {
+            card.classList.add(HIDDEN_CLASS);
+            recordBlockedRecommendation(card, "shorts");
+          }
         });
         if (!shortsCards.some(isShortsChannelAllowed)) shelf.classList.add(HIDDEN_CLASS);
       });
@@ -635,6 +651,7 @@
       sidebarCards: sidebarCards.length, sidebarShelves: sidebarShelves.length,
       shelves: shelves.length, navigationLinks: navLinks.length,
       playablesNavigationLinks: playablesLinks.length,
+      searchShortsCards: searchCards.length,
       hidePlayablesNavigation: CONFIG.hidePlayablesNavigation
     });
   }
@@ -649,6 +666,12 @@
   }
 
   function getRecommendationIdentity(card) {
+    const directId = card.getAttribute("video-id") ||
+      card.getAttribute("data-video-id") ||
+      card.querySelector("[video-id], [data-video-id]")?.getAttribute("video-id") ||
+      card.querySelector("[data-video-id]")?.getAttribute("data-video-id");
+    if (directId) return directId;
+
     for (const link of card.querySelectorAll('a[href]')) {
       try {
         const url = new URL(link.getAttribute("href"), location.origin);
@@ -660,6 +683,34 @@
       }
     }
     return null;
+  }
+
+  function persistBlockedRecommendationCounts(increments) {
+    if (!Object.values(increments).some(value => value > 0)) return;
+    chrome.storage.local.get({
+      blockedRecommendationCounts: { videos: 0, shorts: 0, livestreams: 0 }
+    }, result => {
+      const current = result.blockedRecommendationCounts || {};
+      chrome.storage.local.set({
+        blockedRecommendationCounts: {
+          videos: Math.max(0, Number(current.videos) || 0) + increments.videos,
+          shorts: Math.max(0, Number(current.shorts) || 0) + increments.shorts,
+          livestreams: Math.max(0, Number(current.livestreams) || 0) + increments.livestreams
+        }
+      });
+    });
+  }
+
+  function recordBlockedRecommendation(card, category) {
+    const videoId = getRecommendationIdentity(card);
+    if (!videoId || countedRecommendationIds.has(videoId)) return false;
+    if (!["videos", "shorts", "livestreams"].includes(category)) return false;
+
+    countedRecommendationIds.add(videoId);
+    const increments = { videos: 0, shorts: 0, livestreams: 0 };
+    increments[category] = 1;
+    persistBlockedRecommendationCounts(increments);
+    return true;
   }
 
   function countBlockedRecommendations() {
@@ -678,29 +729,15 @@
 
       const videoId = getRecommendationIdentity(card);
       if (!videoId || countedRecommendationIds.has(videoId)) return;
-      countedRecommendationIds.add(videoId);
-
       const links = [...card.querySelectorAll('a[href]')];
       const isShort = links.some(link => isShortsUrl(link.getAttribute("href")));
-      if (isLiveStream(card) || isLiveStream(hiddenCard)) increments.livestreams++;
-      else if (isShort) increments.shorts++;
-      else increments.videos++;
+      const category = isLiveStream(card) || isLiveStream(hiddenCard)
+        ? "livestreams"
+        : isShort ? "shorts" : "videos";
+      if (recordBlockedRecommendation(card, category)) increments[category]++;
     });
 
-    if (Object.values(increments).some(value => value > 0)) {
-      chrome.storage.local.get({
-        blockedRecommendationCounts: { videos: 0, shorts: 0, livestreams: 0 }
-      }, result => {
-        const current = result.blockedRecommendationCounts || {};
-        chrome.storage.local.set({
-          blockedRecommendationCounts: {
-            videos: Math.max(0, Number(current.videos) || 0) + increments.videos,
-            shorts: Math.max(0, Number(current.shorts) || 0) + increments.shorts,
-            livestreams: Math.max(0, Number(current.livestreams) || 0) + increments.livestreams
-          }
-        });
-      });
-    }
+    persistBlockedRecommendationCounts(increments);
     return increments;
   }
 
@@ -733,12 +770,14 @@
     const comparisonCards = cards.filter(card => {
       if (isLiveStream(card)) {
         card.classList.add(HIDDEN_CLASS);
+        recordBlockedRecommendation(card, "livestreams");
         debugLog("Hid current livestream or Station");
         return false;
       }
 
       if (CONFIG.filterVods && isVod(card)) {
         card.classList.add(HIDDEN_CLASS);
+        recordBlockedRecommendation(card, "videos");
         debugLog("Hid past livestream VOD");
         return false;
       }
@@ -797,6 +836,7 @@
 
       if (belowAbsoluteThreshold && belowRelativeThreshold) {
         record.card.classList.add(HIDDEN_CLASS);
+        recordBlockedRecommendation(record.card, "videos");
         debugLog("Hid low-performing recommendation", {
           views: record.data.views,
           ageHours: Math.round(record.data.ageHours),
@@ -942,6 +982,7 @@
       isShortsShelf,
       getShortsShelves,
       getShortsSidebarCards,
+      getShortsSearchCards,
       getShortsSidebarShelves,
       getShortsSearchFilter,
       getShortsNavigationLinks,
@@ -954,6 +995,7 @@
       applyShortsFiltering,
       median,
       getRecommendationIdentity,
+      recordBlockedRecommendation,
       countBlockedRecommendations,
       evaluate,
       scheduleEvaluation,
