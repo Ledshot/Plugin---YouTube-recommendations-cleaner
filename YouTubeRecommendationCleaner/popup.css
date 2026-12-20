@@ -354,6 +354,8 @@ header { position: relative; padding-right: 38px; }
 .settings-group-content .toggle-row + .toggle-row { border-top: 1px solid var(--border); }
 .settings-group-content .compact { padding: 9px 0; }
 .settings-dialog { overflow-y: auto; }
+.settings-dialog { scrollbar-width: none; }
+.settings-dialog::-webkit-scrollbar { display: none; }
 .settings-watermark { flex: 0 0 auto; margin-top: auto; }
 
 /* Menu service icons mirror the glyphs used in YouTube's navigation. */
