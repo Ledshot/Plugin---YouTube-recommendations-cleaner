@@ -720,7 +720,10 @@ describe("blocked recommendation statistics", () => {
 
     window.history.pushState({}, "", "/feed/subscriptions");
     api.evaluate();
+    const recommendationOnNewPage = addBlockedCard("/watch?v=video-1");
+    api.countBlockedRecommendations();
 
+    expect(recommendationOnNewPage.classList.contains(api.HIDDEN_CLASS)).toBe(true);
     expect(chrome.storage.local.set).toHaveBeenCalledTimes(2);
     expect(chrome.storage.local.set).toHaveBeenLastCalledWith({
       blockedRecommendationCounts: { videos: 1, shorts: 0, livestreams: 0 }
