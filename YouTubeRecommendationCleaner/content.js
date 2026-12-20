@@ -40,8 +40,9 @@
   let observer = null;
   let countedRecommendationIds = new Set();
   let countedPageUrl = location.href;
+  let storedBlockedCounts = { videos: 0, shorts: 0, livestreams: 0 };
+  let blockedCountsLoaded = false;
   let pendingBlockedCounts = { videos: 0, shorts: 0, livestreams: 0 };
-  let persistingBlockedCounts = false;
 
   function debugLog(...args) {
     if (enableddebug) console.log("[Recommendation Cleaner]", ...args);
@@ -691,26 +692,14 @@
     Object.keys(pendingBlockedCounts).forEach(category => {
       pendingBlockedCounts[category] += Math.max(0, Number(increments[category]) || 0);
     });
-    if (persistingBlockedCounts || !Object.values(pendingBlockedCounts).some(value => value > 0)) return;
+    if (!blockedCountsLoaded || !Object.values(pendingBlockedCounts).some(value => value > 0)) return;
 
-    persistingBlockedCounts = true;
-    chrome.storage.local.get({
-      blockedRecommendationCounts: { videos: 0, shorts: 0, livestreams: 0 }
-    }, result => {
-      const current = result.blockedRecommendationCounts || {};
-      const pending = pendingBlockedCounts;
-      pendingBlockedCounts = { videos: 0, shorts: 0, livestreams: 0 };
-      chrome.storage.local.set({
-        blockedRecommendationCounts: {
-          videos: Math.max(0, Number(current.videos) || 0) + pending.videos,
-          shorts: Math.max(0, Number(current.shorts) || 0) + pending.shorts,
-          livestreams: Math.max(0, Number(current.livestreams) || 0) + pending.livestreams
-        }
-      });
-      persistingBlockedCounts = false;
-      if (Object.values(pendingBlockedCounts).some(value => value > 0)) {
-        persistBlockedRecommendationCounts({ videos: 0, shorts: 0, livestreams: 0 });
-      }
+    Object.keys(storedBlockedCounts).forEach(category => {
+      storedBlockedCounts[category] += pendingBlockedCounts[category];
+    });
+    pendingBlockedCounts = { videos: 0, shorts: 0, livestreams: 0 };
+    chrome.storage.local.set({
+      blockedRecommendationCounts: { ...storedBlockedCounts }
     });
   }
 
@@ -729,7 +718,7 @@
   function countBlockedRecommendations() {
     const selectors = [
       "yt-lockup-view-model", "ytd-rich-item-renderer", "ytd-video-renderer",
-      "ytd-compact-video-renderer", "ytm-shorts-lockup-view-model-v2"
+      "ytd-compact-video-renderer", "ytd-reel-item-renderer", "ytm-shorts-lockup-view-model-v2"
     ].join(", ");
     const cards = [...document.querySelectorAll(selectors)];
     const increments = { videos: 0, shorts: 0, livestreams: 0 };
@@ -895,8 +884,21 @@
     hidePlayablesNavigation: true,
     hideYoutubeMusicNavigation: false,
     hideYoutubeKidsNavigation: false,
-    hideYoutubeLabsNavigation: false
+    hideYoutubeLabsNavigation: false,
+    blockedRecommendationCounts: { videos: 0, shorts: 0, livestreams: 0 }
   }, result => {
+    const savedCounts = result.blockedRecommendationCounts || {};
+    storedBlockedCounts = {
+      videos: Math.max(0, Number(savedCounts.videos) || 0),
+      shorts: Math.max(0, Number(savedCounts.shorts) || 0),
+      livestreams: Math.max(0, Number(savedCounts.livestreams) || 0)
+    };
+    blockedCountsLoaded = true;
+    if (Object.values(pendingBlockedCounts).some(value => value > 0)) {
+      const pending = pendingBlockedCounts;
+      pendingBlockedCounts = { videos: 0, shorts: 0, livestreams: 0 };
+      persistBlockedRecommendationCounts(pending);
+    }
     enabledfiltering = result.enabledFiltering !== false;
     enableddebug = result.enabledDebug === true;
     applySettings(result);
