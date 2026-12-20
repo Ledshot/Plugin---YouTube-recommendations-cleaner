@@ -35,6 +35,15 @@ const shortsWhitelistList = document.getElementById("shorts-whitelist");
 const shortsWhitelistCount = document.getElementById("shorts-whitelist-count");
 const settingsWhitelistList = document.getElementById("settings-whitelist");
 const settingsWhitelistCount = document.getElementById("settings-whitelist-count");
+const settingsMainView = document.getElementById("settings-main-view");
+const statsScreen = document.getElementById("stats-screen");
+const openStatsButton = document.getElementById("open-stats");
+const backToSettingsButton = document.getElementById("back-to-settings");
+const statsVideos = document.getElementById("stats-videos");
+const statsShorts = document.getElementById("stats-shorts");
+const statsLivestreams = document.getElementById("stats-livestreams");
+const statsTotal = document.getElementById("stats-total");
+
 const whitelistContextMenu = document.getElementById("whitelist-context-menu");
 const removeWhitelistContextButton = document.getElementById("remove-whitelist-context");
 let currentWhitelist = [];
@@ -177,7 +186,38 @@ function getTallestTabHeight() {
   return Math.ceil(currentBodyHeight - activePanelHeight + Math.max(...panelHeights));
 }
 
+function showSettingsMainView() {
+  settingsMainView.hidden = false;
+  statsScreen.hidden = true;
+}
+
+function renderRecommendationStats(counts = {}) {
+  const videos = Math.max(0, Number(counts.videos) || 0);
+  const shorts = Math.max(0, Number(counts.shorts) || 0);
+  const livestreams = Math.max(0, Number(counts.livestreams) || 0);
+  statsVideos.textContent = videos.toLocaleString();
+  statsShorts.textContent = shorts.toLocaleString();
+  statsLivestreams.textContent = livestreams.toLocaleString();
+  statsTotal.textContent = (videos + shorts + livestreams).toLocaleString();
+}
+
+function openStats() {
+  settingsMainView.hidden = true;
+  statsScreen.hidden = false;
+  chrome.storage.local.get({
+    blockedRecommendationCounts: { videos: 0, shorts: 0, livestreams: 0 }
+  }, result => renderRecommendationStats(result.blockedRecommendationCounts));
+  backToSettingsButton.focus();
+}
+
+openStatsButton.addEventListener("click", openStats);
+backToSettingsButton.addEventListener("click", () => {
+  showSettingsMainView();
+  openStatsButton.focus();
+});
+
 function openSettings() {
+  showSettingsMainView();
   document.body.style.minHeight = `${getTallestTabHeight()}px`;
   settingsWindow.hidden = false;
   closeSettingsButton.focus();
