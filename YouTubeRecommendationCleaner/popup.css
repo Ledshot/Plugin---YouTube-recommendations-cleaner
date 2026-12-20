@@ -386,3 +386,19 @@ header { position: relative; padding-right: 38px; }
 .settings-group-summary::after { top: 13px; }
 .settings-group-content .compact { padding: 7px 0; }
 .settings-watermark { padding-top: 8px; }
+
+
+/* Keep the Settings title and footer visible while the settings content scrolls. */
+.settings-dialog { overflow: hidden; }
+.settings-dialog-header { flex: 0 0 auto; }
+.settings-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.settings-content::-webkit-scrollbar { display: none; }
+.settings-watermark {
+  flex: 0 0 auto;
+  margin-top: 8px;
+}
