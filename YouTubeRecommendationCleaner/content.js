@@ -653,7 +653,7 @@
       try {
         const url = new URL(link.getAttribute("href"), location.origin);
         const videoId = url.searchParams.get("v") ||
-          url.pathname.match(/^\\/(?:shorts|live|embed)\\/([^/?]+)/)?.[1];
+          url.pathname.match(/^\/(?:shorts|live|embed)\/([^/?]+)/)?.[1];
         if (videoId) return videoId;
       } catch {
         // Ignore malformed YouTube links and inspect the remaining anchors.
