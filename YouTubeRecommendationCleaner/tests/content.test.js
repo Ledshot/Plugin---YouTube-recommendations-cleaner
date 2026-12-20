@@ -664,6 +664,30 @@ describe("blocked recommendation statistics", () => {
     });
   });
 
+  it("counts a blocked livestream even when its renderer has no video link or ID", () => {
+    chrome.storage.local.set.mockClear();
+    const card = makeCard({ badge: "LIVE" });
+
+    api.filterFeedCards([card]);
+
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      blockedRecommendationCounts: { videos: 0, shorts: 0, livestreams: 1 }
+    });
+  });
+
+  it("counts a blocked Shorts card without an extractable video ID", () => {
+    chrome.storage.local.set.mockClear();
+    const card = document.createElement("ytd-reel-item-renderer");
+
+    expect(api.recordBlockedRecommendation(card, "shorts")).toBe(true);
+    expect(api.recordBlockedRecommendation(card, "shorts")).toBe(false);
+    expect(chrome.storage.local.set).toHaveBeenCalledTimes(1);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      blockedRecommendationCounts: { videos: 0, shorts: 1, livestreams: 0 }
+    });
+  });
+
   it("filters and counts Shorts rendered as reel items in search results", () => {
     chrome.storage.local.set.mockClear();
     window.history.pushState({}, "", "/results?search_query=example");
