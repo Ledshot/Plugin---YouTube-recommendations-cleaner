@@ -676,6 +676,18 @@ describe("blocked recommendation statistics", () => {
     });
   });
 
+  it("counts a blocked VOD as a video without requiring a video ID", () => {
+    chrome.storage.local.set.mockClear();
+    const card = makeCard({ badge: "Streamed 3 days ago" });
+
+    api.filterFeedCards([card]);
+
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      blockedRecommendationCounts: { videos: 1, shorts: 0, livestreams: 0 }
+    });
+  });
+
   it("counts a blocked Shorts card without an extractable video ID", () => {
     chrome.storage.local.set.mockClear();
     const card = document.createElement("ytd-reel-item-renderer");
