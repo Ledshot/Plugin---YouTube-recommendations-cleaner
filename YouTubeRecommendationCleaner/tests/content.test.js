@@ -784,7 +784,7 @@ describe("blocked recommendation statistics", () => {
     expect(recommendationOnNewPage.classList.contains(api.HIDDEN_CLASS)).toBe(true);
     expect(chrome.storage.local.set).toHaveBeenCalledTimes(2);
     expect(chrome.storage.local.set).toHaveBeenLastCalledWith({
-      blockedRecommendationCounts: { videos: 1, shorts: 0, livestreams: 0 }
+      blockedRecommendationCounts: { videos: 2, shorts: 0, livestreams: 0 }
     });
   });
 });
