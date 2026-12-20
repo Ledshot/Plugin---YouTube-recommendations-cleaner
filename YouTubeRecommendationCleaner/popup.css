@@ -373,3 +373,10 @@ header { position: relative; padding-right: 38px; }
   color: #60656b;
 }
 .menu-setting-icon path[d*="M8 5v14"] { fill: currentColor; stroke: none; }
+
+
+/* Give the settings overlay a consistent viewport regardless of the active tab. */
+body.settings-open {
+  width: 420px;
+  min-height: 620px;
+}
