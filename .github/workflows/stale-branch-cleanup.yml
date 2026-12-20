@@ -64,6 +64,18 @@ jobs:
               !issue.pull_request && issue.title.startsWith('Stale branch: ')
             );
 
+            // Keep existing stale-branch tracker issues identifiable as bot-managed.
+            for (const issue of trackerIssues) {
+              if (!issue.labels.some(label => label.name === 'BOT')) {
+                await github.rest.issues.addLabels({
+                  owner,
+                  repo,
+                  issue_number: issue.number,
+                  labels: ['BOT']
+                });
+              }
+            }
+
             const trackerFor = branchName => trackerIssues.find(issue =>
               issue.title === `Stale branch: ${branchName}`
             );
@@ -163,6 +175,7 @@ jobs:
                   owner,
                   repo,
                   title: `Stale branch: ${branchName}`,
+                  labels: ['BOT'],
                   body: [
                     '## Stale branch warning',
                     '',
