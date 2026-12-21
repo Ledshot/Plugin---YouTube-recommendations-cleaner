@@ -123,10 +123,81 @@
     return getChannelIdentity(channelLink);
   }
 
+  // Keep every identifier available on a channel link. YouTube may expose a
+  // canonical UC ID on one renderer and only the channel handle on another.
+  function getChannelIdentifiers(link) {
+    if (!link) return new Set();
+    const identifiers = new Set();
+    const addIdentifier = value => {
+      const identifier = String(value || "").trim();
+      if (/^UC[\\w-]+$/.test(identifier)) identifiers.add(`id:${identifier}`);
+      else if (/^@?[\\w.-]+$/.test(identifier)) identifiers.add(`handle:${identifier.replace(/^@/, "").toLowerCase()}`);
+    };
+
+    const href = link.getAttribute("href") || "";
+    try {
+      const path = new URL(href, location.origin).pathname.replace(/\\/$/, "");
+      const channelId = path.match(/^\\/channel\\/(UC[\\w-]+)/)?.[1];
+      const handle = path.match(/^\\/@([\\w.-]+)/)?.[1];
+      if (channelId) addIdentifier(channelId);
+      if (handle) addIdentifier(handle);
+    } catch {
+      // Ignore malformed hrefs and continue using any renderer attributes.
+    }
+
+    const attributeNames = ["data-channel-external-id", "data-ytid", "channel-id", "external-id"];
+    for (const element of [link, ...attributeNames.map(name => link.closest(`[${name}]`)).filter(Boolean)]) {
+      for (const name of attributeNames) addIdentifier(element.getAttribute(name));
+    }
+    return identifiers;
+  }
+
+  function getCardChannelIdentifiers(card) {
+    const identifiers = new Set();
+    for (const link of card.querySelectorAll('a[href]')) {
+      const href = link.getAttribute("href") || "";
+      let isChannelLink = false;
+      try {
+        isChannelLink = /^\\/(?:channel\\/UC[\\w-]+|@[\\w.-]+)/.test(new URL(href, location.origin).pathname);
+      } catch {
+        // Ignore malformed links.
+      }
+      if (!isChannelLink) continue;
+      getChannelIdentifiers(link).forEach(identifier => identifiers.add(identifier));
+    }
+    return identifiers;
+  }
+
   function getSubscribedChannelIds() {
-    return new Set([...document.querySelectorAll(
+    const subscriptionLinks = document.querySelectorAll(
+      "ytd-guide-renderer a[href], ytd-mini-guide-renderer a[href], " +
       "ytd-guide-entry-renderer a[href], ytd-mini-guide-entry-renderer a[href]"
-    )].map(link => getChannelIdentity(link)?.channelId).filter(Boolean));
+    );
+    const identifiers = new Set();
+    subscriptionLinks.forEach(link => {
+      const href = link.getAttribute("href") || "";
+      let isChannelLink = false;
+      try {
+        isChannelLink = /^\\/(?:channel\\/UC[\\w-]+|@[\\w.-]+)/.test(new URL(href, location.origin).pathname);
+      } catch {
+        // Ignore malformed links.
+      }
+      if (isChannelLink) getChannelIdentifiers(link).forEach(identifier => identifiers.add(identifier));
+    });
+    debugLog("Detected subscribed channel identifiers", [...identifiers]);
+    return identifiers;
+  }
+
+  function isChannelSubscribed(card) {
+    const cardIdentifiers = getCardChannelIdentifiers(card);
+    const subscribedIdentifiers = getSubscribedChannelIds();
+    const subscribed = [...cardIdentifiers].some(identifier => subscribedIdentifiers.has(identifier));
+    debugLog("Subscription match", {
+      channel: getCardChannel(card),
+      cardIdentifiers: [...cardIdentifiers],
+      matched: subscribed
+    });
+    return subscribed;
   }
 
   function isLivestreamAllowed(card) {
@@ -135,7 +206,7 @@
     if (policy === 1) return false;
     const channel = getCardChannel(card);
     if (!channel) return false;
-    if (policy === 2) return getSubscribedChannelIds().has(channel.channelId);
+    if (policy === 2) return isChannelSubscribed(card);
     return CONFIG.channelWhitelist.some(entry => entry.channelId === channel.channelId && entry.livestreams);
   }
 
@@ -166,7 +237,7 @@
     if (policy === 1) return false;
     const channel = getCardChannel(card);
     if (!channel) return false;
-    if (policy === 2) return getSubscribedChannelIds().has(channel.channelId);
+    if (policy === 2) return isChannelSubscribed(card);
     return CONFIG.channelWhitelist.some(entry => entry.channelId === channel.channelId && entry.shorts);
   }
 
@@ -1013,6 +1084,9 @@
       getChannelIdentity,
       getCardChannel,
       getSubscribedChannelIds,
+      getChannelIdentifiers,
+      getCardChannelIdentifiers,
+      isChannelSubscribed,
       isLivestreamAllowed,
       addWhitelistedChannel,
       removeWhitelistedChannel,
