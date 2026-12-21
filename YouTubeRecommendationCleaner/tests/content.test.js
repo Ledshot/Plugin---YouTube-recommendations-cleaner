@@ -588,7 +588,7 @@ describe("Shorts filtering", () => {
     expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(false);
   });
 
-  it("allows Shorts on the current channel when YouTube marks its subscribe button as Subscribed", () => {
+  it("allows Shorts on the current channel when YouTube exposes its subscribed notification button", () => {
     window.history.pushState({}, "", "/@midwinterminis/shorts");
     const grid = document.createElement("ytd-rich-grid-renderer");
     grid.setAttribute("is-shorts-grid", "");
@@ -599,8 +599,9 @@ describe("Shorts filtering", () => {
     grid.append(card);
     document.body.append(grid);
 
-    const subscribeButton = document.createElement("ytd-subscribe-button-renderer");
+    const subscribeButton = document.createElement("button");
     subscribeButton.textContent = "Subscribed";
+    subscribeButton.setAttribute("aria-label", "Current setting is personalised notifications. Tap to change your notification setting for Midwinter Minis");
     document.body.append(subscribeButton);
 
     api.CONFIG.enabledShortsFiltering = true;
@@ -609,6 +610,16 @@ describe("Shorts filtering", () => {
 
     expect(api.getSubscribedChannelIds().has("handle:midwinterminis")).toBe(true);
     expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+
+  it("does not mistake unrelated buttons for a subscribed channel", () => {
+    window.history.pushState({}, "", "/@midwinterminis/shorts");
+    const subscribeButton = document.createElement("button");
+    subscribeButton.textContent = "Subscribed";
+    subscribeButton.setAttribute("aria-label", "Subscribed");
+    document.body.append(subscribeButton);
+
+    expect(api.isCurrentChannelSubscribed()).toBe(false);
   });
 
   it("matches a channel page handle to a canonical subscribed channel ID", () => {
