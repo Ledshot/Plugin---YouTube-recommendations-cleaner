@@ -58,6 +58,7 @@ const shortsPolicy = document.getElementById("shorts-policy");
 const shortsPolicyValue = document.getElementById("shorts-policy-value");
 const shortsPolicyDescription = document.getElementById("shorts-policy-description");
 const hideShortsNavigation = document.getElementById("hide-shorts-navigation");
+const shortsNavigationStatus = document.getElementById("shorts-navigation-status");
 
 const LIVESTREAM_LEVELS = [
   { label: "Allow all", description: "Show current livestreams and Stations from every channel." },
@@ -375,6 +376,10 @@ document.addEventListener("keydown", event => {
   if (event.key === "Escape") whitelistContextMenu.hidden = true;
 });
 
+function updateShortsNavigationStatus(enabled) {
+  shortsNavigationStatus.style.color = enabled ? "var(--status-on)" : "var(--muted)";
+}
+
 function updateShortsFilteringState(enabled) {
   shortsPolicyControls.hidden = !enabled;
   shortsPolicyControls.disabled = !enabled;
@@ -434,6 +439,7 @@ function loadSettings(settings) {
   renderSettingsWhitelist(currentWhitelist);
   shortsFiltering.checked = settings.enabledShortsFiltering === true;
   hideShortsNavigation.checked = settings.hideShortsNavigation === true;
+  updateShortsNavigationStatus(hideShortsNavigation.checked);
   const storedShortsPolicy = Math.max(1, Math.min(4, Math.round(Number(settings.shortsPolicy) || 1)));
   shortsPolicy.value = SHORTS_POLICY_SLIDER_VALUES[storedShortsPolicy];
   updateShortsFilteringState(shortsFiltering.checked);
@@ -506,6 +512,7 @@ shortsPolicy.addEventListener("input", () => {
 
 hideShortsNavigation.addEventListener("change", () => {
   chrome.storage.local.set({ hideShortsNavigation: hideShortsNavigation.checked });
+  updateShortsNavigationStatus(hideShortsNavigation.checked);
 });
 
 minAgeSlider.addEventListener("input", () => {
