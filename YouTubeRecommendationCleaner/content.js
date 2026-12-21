@@ -197,18 +197,15 @@
   }
 
   function isCurrentChannelSubscribed() {
-    const renderer = document.querySelector("ytd-subscribe-button-renderer");
-    if (!renderer) return false;
-    if (renderer.hasAttribute("subscribed")) return true;
-
-    const button = renderer.querySelector("button");
-    const stateText = [
-      button?.getAttribute("aria-label"),
-      renderer.getAttribute("aria-label"),
-      button?.textContent,
-      renderer.textContent
-    ].filter(Boolean).join(" ");
-    return /\b(?:subscribed|unsubscribe)\b/i.test(stateText);
+    // YouTube's current channel header uses a notification button whose
+    // visible text is "Subscribed"; the older subscribe renderer is absent.
+    // Require the notification-setting label as well to avoid matching
+    // unrelated buttons elsewhere on the page.
+    return [...document.querySelectorAll("button")].some(button => {
+      const buttonText = (button.textContent || "").trim();
+      const ariaLabel = button.getAttribute("aria-label") || "";
+      return /^subscribed$/i.test(buttonText) && /notification setting/i.test(ariaLabel);
+    });
   }
 
   function getCurrentChannelIdentifiers() {
