@@ -186,8 +186,29 @@
       }
       if (isChannelLink) getChannelIdentifiers(link).forEach(identifier => identifiers.add(identifier));
     });
+    // The guide does not always render individual subscription links. On a
+    // channel page, YouTube exposes the current channel's subscription state
+    // through its subscribe button, so use that as an authoritative fallback.
+    if (isCurrentChannelSubscribed()) {
+      getCurrentChannelIdentifiers().forEach(identifier => identifiers.add(identifier));
+    }
     debugLog("Detected subscribed channel identifiers", [...identifiers]);
     return identifiers;
+  }
+
+  function isCurrentChannelSubscribed() {
+    const renderer = document.querySelector("ytd-subscribe-button-renderer");
+    if (!renderer) return false;
+    if (renderer.hasAttribute("subscribed")) return true;
+
+    const button = renderer.querySelector("button");
+    const stateText = [
+      button?.getAttribute("aria-label"),
+      renderer.getAttribute("aria-label"),
+      button?.textContent,
+      renderer.textContent
+    ].filter(Boolean).join(" ");
+    return /\\b(?:subscribed|unsubscribe)\\b/i.test(stateText);
   }
 
   function getCurrentChannelIdentifiers() {
