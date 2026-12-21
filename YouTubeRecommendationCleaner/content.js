@@ -208,7 +208,7 @@
       button?.textContent,
       renderer.textContent
     ].filter(Boolean).join(" ");
-    return /\\b(?:subscribed|unsubscribe)\\b/i.test(stateText);
+    return /\b(?:subscribed|unsubscribe)\b/i.test(stateText);
   }
 
   function getCurrentChannelIdentifiers() {
