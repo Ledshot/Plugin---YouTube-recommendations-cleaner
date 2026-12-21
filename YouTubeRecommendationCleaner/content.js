@@ -524,7 +524,7 @@
   function getShortsChannelPageCards() {
     const grid = document.querySelector("ytd-rich-grid-renderer[is-shorts-grid]");
     if (!grid) return [];
-    return [...grid.querySelectorAll("ytd-rich-item-renderer, ytm-shorts-lockup-view-model-v2, yt-lockup-view-model")]
+    return [...grid.querySelectorAll("ytd-rich-item-renderer")]
       .filter(card => hasShortsLink(card));
   }
 
