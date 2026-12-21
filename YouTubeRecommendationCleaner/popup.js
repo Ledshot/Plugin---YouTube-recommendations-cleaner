@@ -146,7 +146,7 @@ function updateStatusFiltering(value) {
   statusFiltering.textContent = value
     ? "On — filtering active"
     : "Off — recommendations unchanged";
-  statusFiltering.style.color = value ? "#188038" : "#5f6368";
+  statusFiltering.style.color = value ? "var(--status-on)" : "var(--muted)";
 }
 
 function updateStatusDebug(value) {
@@ -262,7 +262,7 @@ function updateCustomRulesState(value) {
   customRulesStatus.textContent = value
     ? "Using your saved custom rules"
     : "Using defaults: 1h–14d, 1,500 views/day, 15%";
-  customRulesStatus.style.color = value ? "#188038" : "#5f6368";
+  customRulesStatus.style.color = value ? "var(--status-on)" : "var(--muted)";
 }
 
 function updateLivestreamPolicy() {
@@ -381,7 +381,7 @@ function updateShortsFilteringState(enabled) {
   shortsFilteringStatus.textContent = enabled
     ? "On — Shorts filtering active"
     : "Off — Shorts are unchanged";
-  shortsFilteringStatus.style.color = enabled ? "#188038" : "#5f6368";
+  shortsFilteringStatus.style.color = enabled ? "var(--status-on)" : "var(--muted)";
 }
 
 function updateShortsPolicy() {
