@@ -588,6 +588,29 @@ describe("Shorts filtering", () => {
     expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(false);
   });
 
+  it("allows Shorts on the current channel when YouTube marks its subscribe button as Subscribed", () => {
+    window.history.pushState({}, "", "/@midwinterminis/shorts");
+    const grid = document.createElement("ytd-rich-grid-renderer");
+    grid.setAttribute("is-shorts-grid", "");
+    const card = document.createElement("ytd-rich-item-renderer");
+    const shortsLink = document.createElement("a");
+    shortsLink.href = "/shorts/channel-short-1";
+    card.append(shortsLink);
+    grid.append(card);
+    document.body.append(grid);
+
+    const subscribeButton = document.createElement("ytd-subscribe-button-renderer");
+    subscribeButton.textContent = "Subscribed";
+    document.body.append(subscribeButton);
+
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsPolicy = 2;
+    api.applyShortsFiltering();
+
+    expect(api.getSubscribedChannelIds().has("handle:midwinterminis")).toBe(true);
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+
   it("matches a channel page handle to a canonical subscribed channel ID", () => {
     window.history.pushState({}, "", "/@subscribedchannel/shorts");
     const grid = document.createElement("ytd-rich-grid-renderer");
