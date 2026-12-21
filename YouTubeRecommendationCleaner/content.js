@@ -192,11 +192,11 @@
 
   function getCurrentChannelIdentifiers() {
     const identifiers = new Set();
-    const path = location.pathname.replace(/\\/$/, "");
-    const channelId = path.match(/^\\/channel\\/(UC[\\w-]+)/)?.[1];
-    const handle = path.match(/^\\/@([\\w.-]+)(?:\\/|$)/)?.[1];
-    if (channelId) identifiers.add(`id:${channelId}`);
-    if (handle) identifiers.add(`handle:${handle.toLowerCase()}`);
+    const path = location.pathname.replace(/\/$/, "");
+    const channelId = path.match(/^\/channel\/(UC[\w-]+)/)?.[1];
+    const handle = path.match(/^\/@([\w.-]+)(?:\/|$)/)?.[1];
+    if (channelId) identifiers.add(\`id:\${channelId}\`);
+    if (handle) identifiers.add(\`handle:\${handle.toLowerCase()}\`);
     return identifiers;
   }
 
@@ -1124,6 +1124,7 @@
       getShortsShelves,
       getShortsSidebarCards,
       getShortsSearchCards,
+      getShortsChannelPageCards,
       getShortsSidebarShelves,
       getShortsSearchFilter,
       getShortsNavigationLinks,
