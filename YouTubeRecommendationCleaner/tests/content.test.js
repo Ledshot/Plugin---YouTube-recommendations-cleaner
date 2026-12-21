@@ -352,6 +352,51 @@ describe("livestream policy and whitelist", () => {
     api.CONFIG.livestreamPolicy = 2;
     expect(api.isLivestreamAllowed(card)).toBe(true);
   });
+
+  it("matches a subscribed handle when the recommendation exposes a canonical channel ID", () => {
+    const card = addChannelCard("/@ExampleChannel", "Example Channel");
+    const channelLink = card.querySelector("a[href]");
+    channelLink.setAttribute("data-channel-external-id", "UCabc123");
+
+    const guide = document.createElement("ytd-guide-renderer");
+    const subscriptionEntry = document.createElement("ytd-guide-collapsible-section-entry-renderer");
+    const link = document.createElement("a");
+    link.href = "/@examplechannel";
+    subscriptionEntry.append(link);
+    guide.append(subscriptionEntry);
+    document.body.append(guide);
+
+    api.CONFIG.livestreamPolicy = 2;
+    expect(api.isLivestreamAllowed(card)).toBe(true);
+  });
+
+  it("recognises channel IDs stored on a subscription renderer ancestor", () => {
+    const card = addChannelCard("/channel/UCabc123");
+    const guide = document.createElement("ytd-guide-renderer");
+    const entry = document.createElement("ytd-guide-entry-renderer");
+    entry.setAttribute("data-channel-external-id", "UCabc123");
+    const link = document.createElement("a");
+    link.href = "/@examplechannel";
+    entry.append(link);
+    guide.append(entry);
+    document.body.append(guide);
+
+    expect(api.getSubscribedChannelIds().has("id:UCabc123")).toBe(true);
+    api.CONFIG.livestreamPolicy = 2;
+    expect(api.isLivestreamAllowed(card)).toBe(true);
+  });
+
+  it("does not treat unrelated guide links as subscriptions", () => {
+    const guide = document.createElement("ytd-guide-renderer");
+    const link = document.createElement("a");
+    link.href = "/feed/subscriptions";
+    guide.append(link);
+    document.body.append(guide);
+
+    expect(api.getSubscribedChannelIds().size).toBe(0);
+    api.CONFIG.livestreamPolicy = 2;
+    expect(api.isLivestreamAllowed(addChannelCard())).toBe(false);
+  });
 });
 
 describe("Playables navigation filtering", () => {
@@ -517,6 +562,24 @@ describe("Shorts filtering", () => {
     api.applyShortsFiltering();
     expect(subscribedCard.classList.contains(api.HIDDEN_CLASS)).toBe(false);
     expect(otherCard.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+
+  it("matches subscribed handles in Shorts cards against channel IDs in the guide", () => {
+    const card = addShortsSidebarCard("UCsubscribed");
+    const channelLink = card.querySelector('a[href^="/channel/"]');
+    channelLink.href = "/@subscribedchannel";
+    channelLink.setAttribute("data-channel-external-id", "UCsubscribed");
+    const guide = document.createElement("ytd-mini-guide-renderer");
+    const link = document.createElement("a");
+    link.href = "/@SubscribedChannel";
+    guide.append(link);
+    document.body.append(guide);
+
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsPolicy = 2;
+    api.applyShortsFiltering();
+
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(false);
   });
 
   it("allows only whitelisted channels with Whitelist", () => {
