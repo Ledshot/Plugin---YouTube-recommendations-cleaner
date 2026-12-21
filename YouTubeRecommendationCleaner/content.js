@@ -190,8 +190,23 @@
     return identifiers;
   }
 
+  function getCurrentChannelIdentifiers() {
+    const identifiers = new Set();
+    const path = location.pathname.replace(/\\/$/, "");
+    const channelId = path.match(/^\\/channel\\/(UC[\\w-]+)/)?.[1];
+    const handle = path.match(/^\\/@([\\w.-]+)(?:\\/|$)/)?.[1];
+    if (channelId) identifiers.add(`id:${channelId}`);
+    if (handle) identifiers.add(`handle:${handle.toLowerCase()}`);
+    return identifiers;
+  }
+
   function isChannelSubscribed(card) {
     const cardIdentifiers = getCardChannelIdentifiers(card);
+    // Shorts on a channel's own Shorts tab omit the creator link from each
+    // card, so use the channel identity in the page URL for those cards.
+    if (!cardIdentifiers.size && card?.closest("ytd-rich-grid-renderer[is-shorts-grid]")) {
+      getCurrentChannelIdentifiers().forEach(identifier => cardIdentifiers.add(identifier));
+    }
     const subscribedIdentifiers = getSubscribedChannelIds();
     const subscribed = [...cardIdentifiers].some(identifier => subscribedIdentifiers.has(identifier));
     debugLog("Subscription match", {
@@ -506,6 +521,13 @@
     )].filter(card => !card.closest(CONFIG.sidebarSelector) && hasShortsLink(card));
   }
 
+  function getShortsChannelPageCards() {
+    const grid = document.querySelector("ytd-rich-grid-renderer[is-shorts-grid]");
+    if (!grid) return [];
+    return [...grid.querySelectorAll("ytd-rich-item-renderer, ytm-shorts-lockup-view-model-v2, yt-lockup-view-model")]
+      .filter(card => hasShortsLink(card));
+  }
+
   // Shorts can be rendered as a reel shelf in Watch next rather than as
   // standard video lockups. These shelves need to be evaluated separately.
   function getShortsSidebarShelves() {
@@ -669,6 +691,7 @@
     const policy = CONFIG.shortsPolicy;
     const sidebarCards = getShortsSidebarCards();
     const searchCards = getShortsSearchCards();
+    const channelPageCards = getShortsChannelPageCards();
     const sidebarShelves = getShortsSidebarShelves();
     const shelves = getShortsShelves();
     const navLinks = getShortsNavigationLinks();
@@ -685,12 +708,12 @@
 
     // Clear previous decisions first so changing policy or disabling filtering
     // restores elements that are still present in the DOM.
-    [...sidebarCards, ...searchCards, ...sidebarShelves, ...shelves, ...navLinks, ...playablesLinks, ...exploreMusicLinks, ...exploreMoviesLinks, ...exploreLiveLinks, ...exploreGamingLinks, ...explorePodcastsLinks, ...exploreMembershipsLinks, ...musicLinks, ...kidsLinks, ...labsLinks].forEach(element => {
+    [...sidebarCards, ...searchCards, ...channelPageCards, ...sidebarShelves, ...shelves, ...navLinks, ...playablesLinks, ...exploreMusicLinks, ...exploreMoviesLinks, ...exploreLiveLinks, ...exploreGamingLinks, ...explorePodcastsLinks, ...exploreMembershipsLinks, ...musicLinks, ...kidsLinks, ...labsLinks].forEach(element => {
       element.classList.remove(HIDDEN_CLASS);
     });
 
     if (enabled) {
-      [...sidebarCards, ...searchCards].forEach(card => {
+      [...sidebarCards, ...searchCards, ...channelPageCards].forEach(card => {
         if (!isShortsChannelAllowed(card)) {
           card.classList.add(HIDDEN_CLASS);
           recordBlockedRecommendation(card, "shorts");
@@ -737,6 +760,7 @@
       shelves: shelves.length, navigationLinks: navLinks.length,
       playablesNavigationLinks: playablesLinks.length,
       searchShortsCards: searchCards.length,
+      channelPageShortsCards: channelPageCards.length,
       hidePlayablesNavigation: CONFIG.hidePlayablesNavigation
     });
   }
