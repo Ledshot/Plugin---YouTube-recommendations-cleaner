@@ -564,6 +564,53 @@ describe("Shorts filtering", () => {
     expect(otherCard.classList.contains(api.HIDDEN_CLASS)).toBe(true);
   });
 
+  it("allows Shorts on a subscribed channel's Shorts tab using the current channel handle", () => {
+    window.history.pushState({}, "", "/@subscribedchannel/shorts");
+    const grid = document.createElement("ytd-rich-grid-renderer");
+    grid.setAttribute("is-shorts-grid", "");
+    const card = document.createElement("ytd-rich-item-renderer");
+    const shortsLink = document.createElement("a");
+    shortsLink.href = "/shorts/channel-short-1";
+    card.append(shortsLink);
+    grid.append(card);
+    document.body.append(grid);
+    const guide = document.createElement("ytd-guide-renderer");
+    const entry = document.createElement("a");
+    entry.href = "/@SubscribedChannel";
+    guide.append(entry);
+    document.body.append(guide);
+
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsPolicy = 2;
+    api.applyShortsFiltering();
+
+    expect(api.getShortsChannelPageCards()).toContain(card);
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+
+  it("blocks Shorts on an unsubscribed channel's Shorts tab", () => {
+    window.history.pushState({}, "", "/@unsubscribedchannel/shorts");
+    const grid = document.createElement("ytd-rich-grid-renderer");
+    grid.setAttribute("is-shorts-grid", "");
+    const card = document.createElement("ytd-rich-item-renderer");
+    const shortsLink = document.createElement("a");
+    shortsLink.href = "/shorts/channel-short-2";
+    card.append(shortsLink);
+    grid.append(card);
+    document.body.append(grid);
+    const guide = document.createElement("ytd-guide-renderer");
+    const entry = document.createElement("a");
+    entry.href = "/@anotherchannel";
+    guide.append(entry);
+    document.body.append(guide);
+
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsPolicy = 2;
+    api.applyShortsFiltering();
+
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+
   it("matches subscribed handles in Shorts cards against channel IDs in the guide", () => {
     const card = addShortsSidebarCard("UCsubscribed");
     const channelLink = card.querySelector('a[href^="/channel/"]');
