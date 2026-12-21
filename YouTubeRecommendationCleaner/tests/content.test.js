@@ -619,7 +619,9 @@ describe("Shorts filtering", () => {
     subscribeButton.setAttribute("aria-label", "Subscribed");
     document.body.append(subscribeButton);
 
-    expect(api.isCurrentChannelSubscribed()).toBe(false);
+    // Assert through the exposed subscription API rather than reaching into
+    // the private current-channel detection helper.
+    expect(api.getSubscribedChannelIds().has("handle:midwinterminis")).toBe(false);
   });
 
   it("matches a channel page handle to a canonical subscribed channel ID", () => {
