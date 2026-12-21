@@ -271,9 +271,12 @@
     const policy = CONFIG.shortsPolicy;
     if (policy === 4) return true;
     if (policy === 1) return false;
+    // Shorts on a channel's own Shorts tab do not expose a creator link
+    // inside the card, so subscription matching must run before requiring
+    // a card-level channel identity.
+    if (policy === 2) return isChannelSubscribed(card);
     const channel = getCardChannel(card);
     if (!channel) return false;
-    if (policy === 2) return isChannelSubscribed(card);
     return CONFIG.channelWhitelist.some(entry => entry.channelId === channel.channelId && entry.shorts);
   }
 
