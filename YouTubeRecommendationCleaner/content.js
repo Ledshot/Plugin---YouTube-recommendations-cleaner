@@ -192,11 +192,30 @@
 
   function getCurrentChannelIdentifiers() {
     const identifiers = new Set();
+    const addChannelId = value => {
+      const channelId = String(value || "").trim();
+      if (/^UC[\w-]+$/.test(channelId)) identifiers.add("id:" + channelId);
+    };
     const path = location.pathname.replace(/\/$/, "");
     const channelId = path.match(/^\/channel\/(UC[\w-]+)/)?.[1];
     const handle = path.match(/^\/@([\w.-]+)(?:\/|$)/)?.[1];
-    if (channelId) identifiers.add("id:" + channelId);
+    addChannelId(channelId);
     if (handle) identifiers.add("handle:" + handle.toLowerCase());
+
+    // Channel pages can expose the canonical ID in metadata or their header,
+    // even when the visible URL uses a handle.
+    addChannelId(document.querySelector('meta[itemprop="channelId"], meta[name="channelId"]')?.content);
+    const header = document.querySelector(
+      "ytd-c4-tabbed-header-renderer, ytd-page-header-renderer, yt-page-header-renderer"
+    );
+    for (const element of [header, ...(header?.querySelectorAll(
+      "[data-channel-external-id], [data-ytid], [channel-id], [external-id]"
+    ) || [])].filter(Boolean)) {
+      addChannelId(element.getAttribute("data-channel-external-id"));
+      addChannelId(element.getAttribute("data-ytid"));
+      addChannelId(element.getAttribute("channel-id"));
+      addChannelId(element.getAttribute("external-id"));
+    }
     return identifiers;
   }
 
