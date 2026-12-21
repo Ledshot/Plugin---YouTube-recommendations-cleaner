@@ -1,4 +1,15 @@
 * { box-sizing: border-box; }
+
+/* Round and clip the popup surface so its contents follow the window corners. */
+html {
+  border-radius: 12px;
+  overflow: hidden;
+  background: transparent;
+}
+body {
+  border-radius: inherit;
+  overflow: hidden;
+}
 body {
   margin: 0;
   width: 360px;
