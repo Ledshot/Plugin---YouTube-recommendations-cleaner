@@ -128,10 +128,12 @@
   function getChannelIdentifiers(link) {
     if (!link) return new Set();
     const identifiers = new Set();
-    const addIdentifier = value => {
+    const addIdentifier = (value, allowHandle = false) => {
       const identifier = String(value || "").trim();
       if (/^UC[\w-]+$/.test(identifier)) identifiers.add(`id:${identifier}`);
-      else if (/^@?[\w.-]+$/.test(identifier)) identifiers.add(`handle:${identifier.replace(/^@/, "").toLowerCase()}`);
+      else if (allowHandle && /^@?[\w.-]+$/.test(identifier)) {
+        identifiers.add(`handle:${identifier.replace(/^@/, "").toLowerCase()}`);
+      }
     };
 
     const href = link.getAttribute("href") || "";
@@ -140,7 +142,7 @@
       const channelId = path.match(/^\/channel\/(UC[\w-]+)/)?.[1];
       const handle = path.match(/^\/@([\w.-]+)/)?.[1];
       if (channelId) addIdentifier(channelId);
-      if (handle) addIdentifier(handle);
+      if (handle) addIdentifier(handle, true);
     } catch {
       // Ignore malformed hrefs and continue using any renderer attributes.
     }
