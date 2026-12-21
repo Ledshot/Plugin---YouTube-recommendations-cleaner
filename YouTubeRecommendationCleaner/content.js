@@ -123,10 +123,135 @@
     return getChannelIdentity(channelLink);
   }
 
+  // Keep every identifier available on a channel link. YouTube may expose a
+  // canonical UC ID on one renderer and only the channel handle on another.
+  function getChannelIdentifiers(link) {
+    if (!link) return new Set();
+    const identifiers = new Set();
+    const addIdentifier = (value, allowHandle = false) => {
+      const identifier = String(value || "").trim();
+      if (/^UC[\w-]+$/.test(identifier)) identifiers.add(`id:${identifier}`);
+      else if (allowHandle && /^@?[\w.-]+$/.test(identifier)) {
+        identifiers.add(`handle:${identifier.replace(/^@/, "").toLowerCase()}`);
+      }
+    };
+
+    const href = link.getAttribute("href") || "";
+    try {
+      const path = new URL(href, location.origin).pathname.replace(/\/$/, "");
+      const channelId = path.match(/^\/channel\/(UC[\w-]+)/)?.[1];
+      const handle = path.match(/^\/@([\w.-]+)/)?.[1];
+      if (channelId) addIdentifier(channelId);
+      if (handle) addIdentifier(handle, true);
+    } catch {
+      // Ignore malformed hrefs and continue using any renderer attributes.
+    }
+
+    const attributeNames = ["data-channel-external-id", "data-ytid", "channel-id", "external-id"];
+    for (const element of [link, ...attributeNames.map(name => link.closest(`[${name}]`)).filter(Boolean)]) {
+      for (const name of attributeNames) addIdentifier(element.getAttribute(name));
+    }
+    return identifiers;
+  }
+
+  function getCardChannelIdentifiers(card) {
+    const identifiers = new Set();
+    for (const link of card.querySelectorAll('a[href]')) {
+      const href = link.getAttribute("href") || "";
+      let isChannelLink = false;
+      try {
+        isChannelLink = /^\/(?:channel\/UC[\w-]+|@[\w.-]+)/.test(new URL(href, location.origin).pathname);
+      } catch {
+        // Ignore malformed links.
+      }
+      if (!isChannelLink) continue;
+      getChannelIdentifiers(link).forEach(identifier => identifiers.add(identifier));
+    }
+    return identifiers;
+  }
+
   function getSubscribedChannelIds() {
-    return new Set([...document.querySelectorAll(
+    const subscriptionLinks = document.querySelectorAll(
+      "ytd-guide-renderer a[href], ytd-mini-guide-renderer a[href], " +
       "ytd-guide-entry-renderer a[href], ytd-mini-guide-entry-renderer a[href]"
-    )].map(link => getChannelIdentity(link)?.channelId).filter(Boolean));
+    );
+    const identifiers = new Set();
+    subscriptionLinks.forEach(link => {
+      const href = link.getAttribute("href") || "";
+      let isChannelLink = false;
+      try {
+        isChannelLink = /^\/(?:channel\/UC[\w-]+|@[\w.-]+)/.test(new URL(href, location.origin).pathname);
+      } catch {
+        // Ignore malformed links.
+      }
+      if (isChannelLink) getChannelIdentifiers(link).forEach(identifier => identifiers.add(identifier));
+    });
+    // The guide does not always render individual subscription links. On a
+    // channel page, YouTube exposes the current channel's subscription state
+    // through its subscribe button, so use that as an authoritative fallback.
+    if (isCurrentChannelSubscribed()) {
+      getCurrentChannelIdentifiers().forEach(identifier => identifiers.add(identifier));
+    }
+    debugLog("Detected subscribed channel identifiers", [...identifiers]);
+    return identifiers;
+  }
+
+  function isCurrentChannelSubscribed() {
+    // YouTube's current channel header uses a notification button whose
+    // visible text is "Subscribed"; the older subscribe renderer is absent.
+    // Require the notification-setting label as well to avoid matching
+    // unrelated buttons elsewhere on the page.
+    return [...document.querySelectorAll("button")].some(button => {
+      const buttonText = (button.textContent || "").trim();
+      const ariaLabel = button.getAttribute("aria-label") || "";
+      return /^subscribed$/i.test(buttonText) && /notification setting/i.test(ariaLabel);
+    });
+  }
+
+  function getCurrentChannelIdentifiers() {
+    const identifiers = new Set();
+    const addChannelId = value => {
+      const channelId = String(value || "").trim();
+      if (/^UC[\w-]+$/.test(channelId)) identifiers.add("id:" + channelId);
+    };
+    const path = location.pathname.replace(/\/$/, "");
+    const channelId = path.match(/^\/channel\/(UC[\w-]+)/)?.[1];
+    const handle = path.match(/^\/@([\w.-]+)(?:\/|$)/)?.[1];
+    addChannelId(channelId);
+    if (handle) identifiers.add("handle:" + handle.toLowerCase());
+
+    // Channel pages can expose the canonical ID in metadata or their header,
+    // even when the visible URL uses a handle.
+    addChannelId(document.querySelector('meta[itemprop="channelId"], meta[name="channelId"]')?.content);
+    const header = document.querySelector(
+      "ytd-c4-tabbed-header-renderer, ytd-page-header-renderer, yt-page-header-renderer"
+    );
+    for (const element of [header, ...(header?.querySelectorAll(
+      "[data-channel-external-id], [data-ytid], [channel-id], [external-id]"
+    ) || [])].filter(Boolean)) {
+      addChannelId(element.getAttribute("data-channel-external-id"));
+      addChannelId(element.getAttribute("data-ytid"));
+      addChannelId(element.getAttribute("channel-id"));
+      addChannelId(element.getAttribute("external-id"));
+    }
+    return identifiers;
+  }
+
+  function isChannelSubscribed(card) {
+    const cardIdentifiers = getCardChannelIdentifiers(card);
+    // Shorts on a channel's own Shorts tab omit the creator link from each
+    // card, so use the channel identity in the page URL for those cards.
+    if (!cardIdentifiers.size && card?.closest("ytd-rich-grid-renderer[is-shorts-grid]")) {
+      getCurrentChannelIdentifiers().forEach(identifier => cardIdentifiers.add(identifier));
+    }
+    const subscribedIdentifiers = getSubscribedChannelIds();
+    const subscribed = [...cardIdentifiers].some(identifier => subscribedIdentifiers.has(identifier));
+    debugLog("Subscription match", {
+      channel: getCardChannel(card),
+      cardIdentifiers: [...cardIdentifiers],
+      matched: subscribed
+    });
+    return subscribed;
   }
 
   function isLivestreamAllowed(card) {
@@ -135,7 +260,7 @@
     if (policy === 1) return false;
     const channel = getCardChannel(card);
     if (!channel) return false;
-    if (policy === 2) return getSubscribedChannelIds().has(channel.channelId);
+    if (policy === 2) return isChannelSubscribed(card);
     return CONFIG.channelWhitelist.some(entry => entry.channelId === channel.channelId && entry.livestreams);
   }
 
@@ -164,9 +289,12 @@
     const policy = CONFIG.shortsPolicy;
     if (policy === 4) return true;
     if (policy === 1) return false;
+    // Shorts on a channel's own Shorts tab do not expose a creator link
+    // inside the card, so subscription matching must run before requiring
+    // a card-level channel identity.
+    if (policy === 2) return isChannelSubscribed(card);
     const channel = getCardChannel(card);
     if (!channel) return false;
-    if (policy === 2) return getSubscribedChannelIds().has(channel.channelId);
     return CONFIG.channelWhitelist.some(entry => entry.channelId === channel.channelId && entry.shorts);
   }
 
@@ -433,6 +561,13 @@
     )].filter(card => !card.closest(CONFIG.sidebarSelector) && hasShortsLink(card));
   }
 
+  function getShortsChannelPageCards() {
+    const grid = document.querySelector("ytd-rich-grid-renderer[is-shorts-grid]");
+    if (!grid) return [];
+    return [...grid.querySelectorAll("ytd-rich-item-renderer")]
+      .filter(card => hasShortsLink(card));
+  }
+
   // Shorts can be rendered as a reel shelf in Watch next rather than as
   // standard video lockups. These shelves need to be evaluated separately.
   function getShortsSidebarShelves() {
@@ -596,6 +731,7 @@
     const policy = CONFIG.shortsPolicy;
     const sidebarCards = getShortsSidebarCards();
     const searchCards = getShortsSearchCards();
+    const channelPageCards = getShortsChannelPageCards();
     const sidebarShelves = getShortsSidebarShelves();
     const shelves = getShortsShelves();
     const navLinks = getShortsNavigationLinks();
@@ -612,12 +748,12 @@
 
     // Clear previous decisions first so changing policy or disabling filtering
     // restores elements that are still present in the DOM.
-    [...sidebarCards, ...searchCards, ...sidebarShelves, ...shelves, ...navLinks, ...playablesLinks, ...exploreMusicLinks, ...exploreMoviesLinks, ...exploreLiveLinks, ...exploreGamingLinks, ...explorePodcastsLinks, ...exploreMembershipsLinks, ...musicLinks, ...kidsLinks, ...labsLinks].forEach(element => {
+    [...sidebarCards, ...searchCards, ...channelPageCards, ...sidebarShelves, ...shelves, ...navLinks, ...playablesLinks, ...exploreMusicLinks, ...exploreMoviesLinks, ...exploreLiveLinks, ...exploreGamingLinks, ...explorePodcastsLinks, ...exploreMembershipsLinks, ...musicLinks, ...kidsLinks, ...labsLinks].forEach(element => {
       element.classList.remove(HIDDEN_CLASS);
     });
 
     if (enabled) {
-      [...sidebarCards, ...searchCards].forEach(card => {
+      [...sidebarCards, ...searchCards, ...channelPageCards].forEach(card => {
         if (!isShortsChannelAllowed(card)) {
           card.classList.add(HIDDEN_CLASS);
           recordBlockedRecommendation(card, "shorts");
@@ -664,6 +800,7 @@
       shelves: shelves.length, navigationLinks: navLinks.length,
       playablesNavigationLinks: playablesLinks.length,
       searchShortsCards: searchCards.length,
+      channelPageShortsCards: channelPageCards.length,
       hidePlayablesNavigation: CONFIG.hidePlayablesNavigation
     });
   }
@@ -1013,6 +1150,9 @@
       getChannelIdentity,
       getCardChannel,
       getSubscribedChannelIds,
+      getChannelIdentifiers,
+      getCardChannelIdentifiers,
+      isChannelSubscribed,
       isLivestreamAllowed,
       addWhitelistedChannel,
       removeWhitelistedChannel,
@@ -1024,6 +1164,7 @@
       getShortsShelves,
       getShortsSidebarCards,
       getShortsSearchCards,
+      getShortsChannelPageCards,
       getShortsSidebarShelves,
       getShortsSearchFilter,
       getShortsNavigationLinks,

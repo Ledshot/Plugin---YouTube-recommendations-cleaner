@@ -352,6 +352,51 @@ describe("livestream policy and whitelist", () => {
     api.CONFIG.livestreamPolicy = 2;
     expect(api.isLivestreamAllowed(card)).toBe(true);
   });
+
+  it("matches a subscribed handle when the recommendation exposes a canonical channel ID", () => {
+    const card = addChannelCard("/@ExampleChannel", "Example Channel");
+    const channelLink = card.querySelector("a[href]");
+    channelLink.setAttribute("data-channel-external-id", "UCabc123");
+
+    const guide = document.createElement("ytd-guide-renderer");
+    const subscriptionEntry = document.createElement("ytd-guide-collapsible-section-entry-renderer");
+    const link = document.createElement("a");
+    link.href = "/@examplechannel";
+    subscriptionEntry.append(link);
+    guide.append(subscriptionEntry);
+    document.body.append(guide);
+
+    api.CONFIG.livestreamPolicy = 2;
+    expect(api.isLivestreamAllowed(card)).toBe(true);
+  });
+
+  it("recognises channel IDs stored on a subscription renderer ancestor", () => {
+    const card = addChannelCard("/channel/UCabc123");
+    const guide = document.createElement("ytd-guide-renderer");
+    const entry = document.createElement("ytd-guide-entry-renderer");
+    entry.setAttribute("data-channel-external-id", "UCabc123");
+    const link = document.createElement("a");
+    link.href = "/@examplechannel";
+    entry.append(link);
+    guide.append(entry);
+    document.body.append(guide);
+
+    expect(api.getSubscribedChannelIds().has("id:UCabc123")).toBe(true);
+    api.CONFIG.livestreamPolicy = 2;
+    expect(api.isLivestreamAllowed(card)).toBe(true);
+  });
+
+  it("does not treat unrelated guide links as subscriptions", () => {
+    const guide = document.createElement("ytd-guide-renderer");
+    const link = document.createElement("a");
+    link.href = "/feed/subscriptions";
+    guide.append(link);
+    document.body.append(guide);
+
+    expect(api.getSubscribedChannelIds().size).toBe(0);
+    api.CONFIG.livestreamPolicy = 2;
+    expect(api.isLivestreamAllowed(addChannelCard())).toBe(false);
+  });
 });
 
 describe("Playables navigation filtering", () => {
@@ -517,6 +562,133 @@ describe("Shorts filtering", () => {
     api.applyShortsFiltering();
     expect(subscribedCard.classList.contains(api.HIDDEN_CLASS)).toBe(false);
     expect(otherCard.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+
+  it("allows Shorts on a subscribed channel's Shorts tab using the current channel handle", () => {
+    window.history.pushState({}, "", "/@subscribedchannel/shorts");
+    const grid = document.createElement("ytd-rich-grid-renderer");
+    grid.setAttribute("is-shorts-grid", "");
+    const card = document.createElement("ytd-rich-item-renderer");
+    const shortsLink = document.createElement("a");
+    shortsLink.href = "/shorts/channel-short-1";
+    card.append(shortsLink);
+    grid.append(card);
+    document.body.append(grid);
+    const guide = document.createElement("ytd-guide-renderer");
+    const entry = document.createElement("a");
+    entry.href = "/@SubscribedChannel";
+    guide.append(entry);
+    document.body.append(guide);
+
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsPolicy = 2;
+    api.applyShortsFiltering();
+
+    expect(api.getShortsChannelPageCards()).toContain(card);
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+
+  it("allows Shorts on the current channel when YouTube exposes its subscribed notification button", () => {
+    window.history.pushState({}, "", "/@midwinterminis/shorts");
+    const grid = document.createElement("ytd-rich-grid-renderer");
+    grid.setAttribute("is-shorts-grid", "");
+    const card = document.createElement("ytd-rich-item-renderer");
+    const shortsLink = document.createElement("a");
+    shortsLink.href = "/shorts/channel-short-1";
+    card.append(shortsLink);
+    grid.append(card);
+    document.body.append(grid);
+
+    const subscribeButton = document.createElement("button");
+    subscribeButton.textContent = "Subscribed";
+    subscribeButton.setAttribute("aria-label", "Current setting is personalised notifications. Tap to change your notification setting for Midwinter Minis");
+    document.body.append(subscribeButton);
+
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsPolicy = 2;
+    api.applyShortsFiltering();
+
+    expect(api.getSubscribedChannelIds().has("handle:midwinterminis")).toBe(true);
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+
+  it("does not mistake unrelated buttons for a subscribed channel", () => {
+    window.history.pushState({}, "", "/@midwinterminis/shorts");
+    const subscribeButton = document.createElement("button");
+    subscribeButton.textContent = "Subscribed";
+    subscribeButton.setAttribute("aria-label", "Subscribed");
+    document.body.append(subscribeButton);
+
+    // Assert through the exposed subscription API rather than reaching into
+    // the private current-channel detection helper.
+    expect(api.getSubscribedChannelIds().has("handle:midwinterminis")).toBe(false);
+  });
+
+  it("matches a channel page handle to a canonical subscribed channel ID", () => {
+    window.history.pushState({}, "", "/@subscribedchannel/shorts");
+    const grid = document.createElement("ytd-rich-grid-renderer");
+    grid.setAttribute("is-shorts-grid", "");
+    const card = document.createElement("ytd-rich-item-renderer");
+    const shortsLink = document.createElement("a");
+    shortsLink.href = "/shorts/channel-short-id";
+    card.append(shortsLink);
+    grid.append(card);
+    document.body.append(grid);
+    const header = document.createElement("ytd-c4-tabbed-header-renderer");
+    header.setAttribute("channel-id", "UCsubscribed");
+    document.body.append(header);
+    const guide = document.createElement("ytd-guide-renderer");
+    const entry = document.createElement("a");
+    entry.href = "/channel/UCsubscribed";
+    guide.append(entry);
+    document.body.append(guide);
+
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsPolicy = 2;
+    api.applyShortsFiltering();
+
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+
+  it("blocks Shorts on an unsubscribed channel's Shorts tab", () => {
+    window.history.pushState({}, "", "/@unsubscribedchannel/shorts");
+    const grid = document.createElement("ytd-rich-grid-renderer");
+    grid.setAttribute("is-shorts-grid", "");
+    const card = document.createElement("ytd-rich-item-renderer");
+    const shortsLink = document.createElement("a");
+    shortsLink.href = "/shorts/channel-short-2";
+    card.append(shortsLink);
+    grid.append(card);
+    document.body.append(grid);
+    const guide = document.createElement("ytd-guide-renderer");
+    const entry = document.createElement("a");
+    entry.href = "/@anotherchannel";
+    guide.append(entry);
+    document.body.append(guide);
+
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsPolicy = 2;
+    api.applyShortsFiltering();
+
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+
+  it("matches subscribed handles in Shorts cards against channel IDs in the guide", () => {
+    const card = addShortsSidebarCard("UCsubscribed");
+    const channelLink = card.querySelector('a[href^="/channel/"]');
+    channelLink.href = "/@subscribedchannel";
+    channelLink.setAttribute("data-channel-external-id", "UCsubscribed");
+    const guide = document.createElement("ytd-mini-guide-renderer");
+    const link = document.createElement("a");
+    link.href = "/@SubscribedChannel";
+    guide.append(link);
+    document.body.append(guide);
+
+    api.CONFIG.enabledShortsFiltering = true;
+    api.CONFIG.shortsPolicy = 2;
+    api.applyShortsFiltering();
+
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(false);
   });
 
   it("allows only whitelisted channels with Whitelist", () => {
