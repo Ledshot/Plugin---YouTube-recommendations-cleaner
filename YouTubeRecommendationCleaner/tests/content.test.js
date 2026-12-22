@@ -1174,59 +1174,41 @@ describe("More navigation blocking", () => {
     expect(entry.classList.contains(api.HIDDEN_CLASS)).toBe(true);
   });
 
-  it("hides the More section when the heading has been replaced by a More guide entry", () => {
-    const { section } = addExploreEntry("/feed/music", "Music");
-    section.querySelector("#guide-section-title")?.remove();
+  it("hides only the More collapsible section when every More toggle is enabled", () => {
+    const outerSection = document.createElement("ytd-guide-section-renderer");
+    const homeEntry = document.createElement("ytd-guide-entry-renderer");
+    homeEntry.textContent = "Home";
+    outerSection.append(homeEntry);
 
-    const moreEntry = document.createElement("ytd-guide-entry-renderer");
-    const moreEndpoint = document.createElement("a");
-    moreEndpoint.id = "endpoint";
-    moreEndpoint.setAttribute("title", "More");
-    const moreTitle = document.createElement("yt-formatted-string");
-    moreTitle.className = "title";
-    moreTitle.textContent = "More";
-    moreEndpoint.append(moreTitle);
-    moreEntry.append(moreEndpoint);
-    section.prepend(moreEntry);
+    const moreSection = document.createElement("ytd-guide-collapsible-section-entry-renderer");
+    const header = document.createElement("div");
+    header.id = "header";
+    const headerEntry = document.createElement("ytd-guide-entry-renderer");
+    headerEntry.id = "header-entry";
+    const endpoint = document.createElement("a");
+    endpoint.id = "endpoint";
+    endpoint.setAttribute("title", "More");
+    const title = document.createElement("yt-formatted-string");
+    title.className = "title";
+    title.textContent = "More";
+    endpoint.append(title);
+    headerEntry.append(endpoint);
+    header.append(headerEntry);
+    moreSection.append(header);
 
-    addMoreServiceEntry("/music", "YouTube Music", section);
-    addMoreServiceEntry("/kids", "YouTube Kids", section);
-    addMoreServiceEntry("/labs", "YouTube Labs", section);
+    const itemsWrapper = document.createElement("div");
+    itemsWrapper.id = "section-items-wrapper";
+    const items = document.createElement("div");
+    items.id = "section-items";
+    itemsWrapper.append(items);
+    moreSection.append(itemsWrapper);
+    outerSection.append(moreSection);
+    document.body.append(outerSection);
 
-    api.applySettings({
-      hidePlayablesNavigation: true,
-      hideExploreMusicNavigation: true,
-      hideExploreMoviesNavigation: true,
-      hideExploreLiveNavigation: true,
-      hideExploreGamingNavigation: true,
-      hideExplorePodcastsNavigation: true,
-      hideExploreMembershipsNavigation: true,
-      hideYoutubeMusicNavigation: true,
-      hideYoutubeKidsNavigation: true,
-      hideYoutubeLabsNavigation: true
-    });
-    api.applyShortsFiltering();
-
-    expect(section.classList.contains(api.HIDDEN_CLASS)).toBe(true);
-  });
-
-  it("does not hide the entire navigation section when it contains unrelated entries", () => {
-    const { section } = addExploreEntry("/feed/music", "Music");
-    const moreEntry = document.createElement("ytd-guide-entry-renderer");
-    const moreEndpoint = document.createElement("a");
-    moreEndpoint.id = "endpoint";
-    moreEndpoint.setAttribute("title", "More");
-    const moreTitle = document.createElement("yt-formatted-string");
-    moreTitle.className = "title";
-    moreTitle.textContent = "More";
-    moreEndpoint.append(moreTitle);
-    moreEntry.append(moreEndpoint);
-    section.prepend(moreEntry);
-
-    const homeEntry = addMoreServiceEntry("/", "Home", section);
-    const musicEntry = addMoreServiceEntry("/music", "YouTube Music", section);
-    addMoreServiceEntry("/kids", "YouTube Kids", section);
-    addMoreServiceEntry("/labs", "YouTube Labs", section);
+    addMoreServiceEntry("/feed/music", "Music", items);
+    addMoreServiceEntry("/music", "YouTube Music", items);
+    addMoreServiceEntry("/kids", "YouTube Kids", items);
+    addMoreServiceEntry("/labs", "YouTube Labs", items);
 
     api.applySettings({
       hidePlayablesNavigation: true,
@@ -1242,17 +1224,25 @@ describe("More navigation blocking", () => {
     });
     api.applyShortsFiltering();
 
-    expect(section.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+    expect(moreSection.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(outerSection.classList.contains(api.HIDDEN_CLASS)).toBe(false);
     expect(homeEntry.classList.contains(api.HIDDEN_CLASS)).toBe(false);
-    expect(musicEntry.classList.contains(api.HIDDEN_CLASS)).toBe(true);
   });
 
-  it("hides the whole More section only when every More item is blocked", () => {
-    const { section } = addExploreEntry("/feed/music", "Music");
-    const music = addMoreServiceEntry("/music", "YouTube Music", section);
-    const kids = addMoreServiceEntry("/kids", "YouTube Kids", section);
-    const labs = addMoreServiceEntry("/labs", "YouTube Labs", section);
-    const allBlocked = {
+  it("keeps the More collapsible section visible when any More toggle is disabled", () => {
+    const outerSection = document.createElement("ytd-guide-section-renderer");
+    const moreSection = document.createElement("ytd-guide-collapsible-section-entry-renderer");
+    const headerEntry = document.createElement("ytd-guide-entry-renderer");
+    headerEntry.id = "header-entry";
+    const endpoint = document.createElement("a");
+    endpoint.id = "endpoint";
+    endpoint.setAttribute("title", "More");
+    headerEntry.append(endpoint);
+    moreSection.append(headerEntry);
+    outerSection.append(moreSection);
+    document.body.append(outerSection);
+
+    const allHidden = {
       hidePlayablesNavigation: true,
       hideExploreMusicNavigation: true,
       hideExploreMoviesNavigation: true,
@@ -1264,17 +1254,17 @@ describe("More navigation blocking", () => {
       hideYoutubeKidsNavigation: true,
       hideYoutubeLabsNavigation: true
     };
-    api.applySettings(allBlocked);
+    api.applySettings(allHidden);
     api.applyShortsFiltering();
-    expect(section.classList.contains(api.HIDDEN_CLASS)).toBe(true);
-    expect(music.classList.contains(api.HIDDEN_CLASS)).toBe(true);
-    expect(kids.classList.contains(api.HIDDEN_CLASS)).toBe(true);
-    expect(labs.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(moreSection.classList.contains(api.HIDDEN_CLASS)).toBe(true);
 
-    api.applySettings({ ...allBlocked, hideYoutubeKidsNavigation: false });
+    api.applySettings({ ...allHidden, hideYoutubeKidsNavigation: false });
     api.applyShortsFiltering();
-    expect(section.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+    expect(moreSection.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+    expect(outerSection.classList.contains(api.HIDDEN_CLASS)).toBe(false);
   });
+
+
 });
 
 describe("YouTube service navigation within More", () => {
