@@ -680,9 +680,6 @@
       ...getPlayablesNavigationLinks()
     ];
 
-    // YouTube's new More label is a guide entry, not necessarily the
-    // heading of a guide section. Prefer its containing section when it
-    // also contains one or more of the entries managed by this extension.
     const moreEntry = [...document.querySelectorAll("ytd-guide-entry-renderer")]
       .find(entry => {
         const endpoint = entry.querySelector("#endpoint");
@@ -693,27 +690,38 @@
       });
     const moreSection = moreEntry?.closest("ytd-guide-section-renderer");
 
-    const sectionCounts = new Map();
-    for (const entry of candidates) {
-      const section = entry.closest("ytd-guide-section-renderer");
-      if (section) sectionCounts.set(section, (sectionCounts.get(section) || 0) + 1);
-    }
+    // Only hide a parent section when it is exclusively the More group.
+    // On some YouTube layouts the closest guide-section-renderer wraps the
+    // entire sidebar; hiding that node would remove Home, Subscriptions, etc.
+    const candidateSections = new Set(candidates
+      .map(entry => entry.closest("ytd-guide-section-renderer"))
+      .filter(Boolean));
+    if (moreSection) candidateSections.add(moreSection);
 
-    if (moreSection && sectionCounts.has(moreSection)) return moreSection;
+    for (const section of candidateSections) {
+      const managedEntries = new Set(candidates.filter(entry =>
+        entry.closest("ytd-guide-section-renderer") === section
+      ));
+      const directEntries = [...section.querySelectorAll(":scope > ytd-guide-entry-renderer")];
+      const containsMoreEntry = moreEntry?.closest("ytd-guide-section-renderer") === section;
+      const unrelatedEntries = directEntries.filter(entry =>
+        entry !== moreEntry && !managedEntries.has(entry)
+      );
 
-    // Some YouTube layouts no longer expose a section heading (or the
-    // More entry itself). In that case, use the section containing the
-    // greatest number of the known More services instead of relying on
-    // the old "Explore" / "More" heading text.
-    let bestSection = null;
-    let bestCount = 0;
-    for (const [section, count] of sectionCounts) {
-      if (count > bestCount) {
-        bestSection = section;
-        bestCount = count;
+      if (containsMoreEntry && managedEntries.size > 0 && unrelatedEntries.length === 0) {
+        return section;
+      }
+
+      // Retain support for the legacy heading-based More section, but only
+      // when every guide entry in that section belongs to the managed group.
+      const heading = section.querySelector("#guide-section-title");
+      if (heading?.textContent?.trim().toLowerCase() === "more" &&
+          managedEntries.size > 0 && unrelatedEntries.length === 0) {
+        return section;
       }
     }
-    return bestSection || moreSection || null;
+
+    return null;
   }
 
   function updateMoreSectionVisibility() {
