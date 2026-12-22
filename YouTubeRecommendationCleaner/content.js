@@ -1151,8 +1151,6 @@
       getMoreFromYouTubeNavigationLinks,
       getMoreNavigationSection,
       updateMoreSectionVisibility,
-      getMoreFromYouTubeNavigationSection,
-      updateMoreFromYouTubeSectionVisibility,
       applyShortsFiltering,
       median,
       getRecommendationIdentity,
