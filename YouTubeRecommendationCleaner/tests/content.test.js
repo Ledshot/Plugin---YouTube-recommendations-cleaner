@@ -1114,14 +1114,14 @@ describe("evaluate", () => {
 
 
 
-describe("Explore navigation blocking", () => {
+describe("More navigation blocking", () => {
   function addExploreEntry(href, label) {
     let section = document.querySelector("ytd-guide-section-renderer");
     if (!section) {
       section = document.createElement("ytd-guide-section-renderer");
       const heading = document.createElement("h3");
       heading.id = "guide-section-title";
-      heading.textContent = "Explore";
+      heading.textContent = "More";
       section.append(heading);
       document.body.append(section);
     }
@@ -1152,7 +1152,7 @@ describe("Explore navigation blocking", () => {
     expect(entry.classList.contains(api.HIDDEN_CLASS)).toBe(true);
   });
 
-  it("hides the whole Explore section only when every Explore item is blocked", () => {
+  it("hides the whole More section only when every More item is blocked", () => {
     const { section } = addExploreEntry("/feed/music", "Music");
     const allBlocked = {
       hidePlayablesNavigation: true,
