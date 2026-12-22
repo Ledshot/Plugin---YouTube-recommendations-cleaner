@@ -855,9 +855,22 @@
       storedBlockedCounts[category] += pendingBlockedCounts[category];
     });
     pendingBlockedCounts = { videos: 0, shorts: 0, livestreams: 0 };
-    chrome.storage.local.set({
-      blockedRecommendationCounts: { ...storedBlockedCounts }
-    });
+
+    // A content script can outlive the extension context briefly during an
+    // extension reload/update. Treat that specific storage failure as benign.
+    const handleStorageError = error => {
+      if (/extension context invalidated/i.test(error?.message || String(error))) return;
+      console.error("[Recommendation Cleaner] Failed to persist blocked recommendation counts:", error);
+    };
+
+    try {
+      const write = chrome.storage.local.set({
+        blockedRecommendationCounts: { ...storedBlockedCounts }
+      });
+      if (write && typeof write.catch === "function") write.catch(handleStorageError);
+    } catch (error) {
+      handleStorageError(error);
+    }
   }
 
   function recordBlockedRecommendation(card, category) {
