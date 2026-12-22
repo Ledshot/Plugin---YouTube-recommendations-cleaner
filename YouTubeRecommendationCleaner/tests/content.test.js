@@ -811,6 +811,15 @@ describe("blocked recommendation statistics", () => {
     });
   });
 
+  it("does not throw when the extension context is invalidated during stats persistence", () => {
+    chrome.storage.local.set.mockImplementationOnce(() => {
+      throw new Error("Extension context invalidated.");
+    });
+
+    const card = makeCard();
+    expect(() => api.recordBlockedRecommendation(card, "videos")).not.toThrow();
+  });
+
   it("classifies blocked Shorts and livestreams separately", () => {
     chrome.storage.local.set.mockClear();
     addBlockedCard("/shorts/short-1");
