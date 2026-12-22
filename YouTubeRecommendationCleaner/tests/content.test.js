@@ -1137,6 +1137,19 @@ describe("More navigation blocking", () => {
     return { section, entry };
   }
 
+  function addMoreServiceEntry(href, label, section) {
+    const entry = document.createElement("ytd-guide-entry-renderer");
+    const endpoint = document.createElement("a");
+    endpoint.id = "endpoint";
+    endpoint.setAttribute("href", href);
+    const title = document.createElement("yt-formatted-string");
+    title.textContent = label;
+    endpoint.append(title);
+    entry.append(endpoint);
+    section.append(entry);
+    return entry;
+  }
+
   it.each([
     ["explore-music", "/feed/music", "Music", "hideExploreMusicNavigation"],
     ["explore-movies", "/feed/storefront", "Movies & TV", "hideExploreMoviesNavigation"],
