@@ -1154,6 +1154,9 @@ describe("More navigation blocking", () => {
 
   it("hides the whole More section only when every More item is blocked", () => {
     const { section } = addExploreEntry("/feed/music", "Music");
+    const music = addMoreServiceEntry("/music", "YouTube Music", section);
+    const kids = addMoreServiceEntry("/kids", "YouTube Kids", section);
+    const labs = addMoreServiceEntry("/labs", "YouTube Labs", section);
     const allBlocked = {
       hidePlayablesNavigation: true,
       hideExploreMusicNavigation: true,
@@ -1161,20 +1164,35 @@ describe("More navigation blocking", () => {
       hideExploreLiveNavigation: true,
       hideExploreGamingNavigation: true,
       hideExplorePodcastsNavigation: true,
-      hideExploreMembershipsNavigation: true
+      hideExploreMembershipsNavigation: true,
+      hideYoutubeMusicNavigation: true,
+      hideYoutubeKidsNavigation: true,
+      hideYoutubeLabsNavigation: true
     };
     api.applySettings(allBlocked);
     api.applyShortsFiltering();
     expect(section.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(music.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(kids.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(labs.classList.contains(api.HIDDEN_CLASS)).toBe(true);
 
-    api.applySettings({ ...allBlocked, hideExploreLiveNavigation: false });
+    api.applySettings({ ...allBlocked, hideYoutubeKidsNavigation: false });
     api.applyShortsFiltering();
     expect(section.classList.contains(api.HIDDEN_CLASS)).toBe(false);
   });
 });
 
-describe("More from YouTube navigation blocking", () => {
+describe("YouTube service navigation within More", () => {
   function addServiceEntry(href, label) {
+    let section = document.querySelector("ytd-guide-section-renderer");
+    if (!section) {
+      section = document.createElement("ytd-guide-section-renderer");
+      const heading = document.createElement("h3");
+      heading.id = "guide-section-title";
+      heading.textContent = "More";
+      section.append(heading);
+      document.body.append(section);
+    }
     const entry = document.createElement("ytd-guide-entry-renderer");
     const endpoint = document.createElement("a");
     endpoint.id = "endpoint";
@@ -1183,17 +1201,17 @@ describe("More from YouTube navigation blocking", () => {
     title.textContent = label;
     endpoint.append(title);
     entry.append(endpoint);
-    document.body.append(entry);
-    return entry;
+    section.append(entry);
+    return { section, entry };
   }
 
   it.each([
     ["music", "/music", "YouTube Music", "hideYoutubeMusicNavigation"],
     ["kids", "/kids", "YouTube Kids", "hideYoutubeKidsNavigation"],
     ["labs", "/labs", "YouTube Labs", "hideYoutubeLabsNavigation"]
-  ])("detects and independently blocks %s", (service, href, label, setting) => {
-    const entry = addServiceEntry(href, label);
-    const unrelated = addServiceEntry("/premium", "YouTube Premium");
+  ])("detects and independently blocks %s in More", (service, href, label, setting) => {
+    const { entry } = addServiceEntry(href, label);
+    const unrelated = addServiceEntry("/premium", "YouTube Premium").entry;
     api.applySettings({ [setting]: true, hidePlayablesNavigation: false });
     api.applyShortsFiltering();
     expect(api.getMoreFromYouTubeNavigationLinks(service)).toContain(entry);
@@ -1201,8 +1219,8 @@ describe("More from YouTube navigation blocking", () => {
     expect(unrelated.classList.contains(api.HIDDEN_CLASS)).toBe(false);
   });
 
-  it("restores a service navigation entry when its setting is disabled", () => {
-    const entry = addServiceEntry("/music", "YouTube Music");
+  it("restores a YouTube service entry when its setting is disabled", () => {
+    const { entry } = addServiceEntry("/music", "YouTube Music");
     api.applySettings({ hideYoutubeMusicNavigation: true, hidePlayablesNavigation: false });
     api.applyShortsFiltering();
     expect(entry.classList.contains(api.HIDDEN_CLASS)).toBe(true);
@@ -1212,35 +1230,7 @@ describe("More from YouTube navigation blocking", () => {
   });
 
   it("matches YouTube Kids by label when the route differs", () => {
-    const entry = addServiceEntry("/custom-kids", "YouTube Kids");
+    const { entry } = addServiceEntry("/custom-kids", "YouTube Kids");
     expect(api.getMoreFromYouTubeNavigationLinks("kids")).toContain(entry);
-  });
-
-  it("hides the whole More from YouTube section only when every item is blocked", () => {
-    const section = document.createElement("ytd-guide-section-renderer");
-    const heading = document.createElement("h3");
-    heading.id = "guide-section-title";
-    heading.textContent = "More from YouTube";
-    section.append(heading);
-
-    const music = addServiceEntry("/music", "YouTube Music");
-    const kids = addServiceEntry("/kids", "YouTube Kids");
-    const labs = addServiceEntry("/labs", "YouTube Labs");
-    section.append(music, kids, labs);
-    document.body.append(section);
-
-    const allBlocked = {
-      hideYoutubeMusicNavigation: true,
-      hideYoutubeKidsNavigation: true,
-      hideYoutubeLabsNavigation: true,
-      hidePlayablesNavigation: false
-    };
-    api.applySettings(allBlocked);
-    api.applyShortsFiltering();
-    expect(section.classList.contains(api.HIDDEN_CLASS)).toBe(true);
-
-    api.applySettings({ ...allBlocked, hideYoutubeKidsNavigation: false });
-    api.applyShortsFiltering();
-    expect(section.classList.contains(api.HIDDEN_CLASS)).toBe(false);
   });
 });
