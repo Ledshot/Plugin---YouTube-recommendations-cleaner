@@ -674,7 +674,10 @@
       ...getMoreFromYouTubeNavigationLinks("explore-live"),
       ...getMoreFromYouTubeNavigationLinks("explore-gaming"),
       ...getMoreFromYouTubeNavigationLinks("explore-podcasts"),
-      ...getMoreFromYouTubeNavigationLinks("explore-memberships")
+      ...getMoreFromYouTubeNavigationLinks("explore-memberships"),
+      ...getMoreFromYouTubeNavigationLinks("music"),
+      ...getMoreFromYouTubeNavigationLinks("kids"),
+      ...getMoreFromYouTubeNavigationLinks("labs")
     ];
     for (const entry of candidates) {
       const section = entry.closest("ytd-guide-section-renderer");
@@ -695,30 +698,7 @@
       CONFIG.hideExploreLiveNavigation,
       CONFIG.hideExploreGamingNavigation,
       CONFIG.hideExplorePodcastsNavigation,
-      CONFIG.hideExploreMembershipsNavigation
-    ].every(Boolean);
-    section.classList.toggle(HIDDEN_CLASS, allHidden);
-  }
-
-  function getMoreFromYouTubeNavigationSection() {
-    const candidates = [
-      ...getMoreFromYouTubeNavigationLinks("music"),
-      ...getMoreFromYouTubeNavigationLinks("kids"),
-      ...getMoreFromYouTubeNavigationLinks("labs")
-    ];
-    for (const entry of candidates) {
-      const section = entry.closest("ytd-guide-section-renderer");
-      if (!section) continue;
-      const heading = section.querySelector("#guide-section-title, #title, h3");
-      if ((heading?.textContent || "").trim().toLowerCase() === "more from youtube") return section;
-    }
-    return null;
-  }
-
-  function updateMoreFromYouTubeSectionVisibility() {
-    const section = getMoreFromYouTubeNavigationSection();
-    if (!section) return;
-    const allHidden = [
+      CONFIG.hideExploreMembershipsNavigation,
       CONFIG.hideYoutubeMusicNavigation,
       CONFIG.hideYoutubeKidsNavigation,
       CONFIG.hideYoutubeLabsNavigation
@@ -792,7 +772,6 @@
     if (CONFIG.hideYoutubeKidsNavigation) kidsLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
     if (CONFIG.hideYoutubeLabsNavigation) labsLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
     updateMoreSectionVisibility();
-    updateMoreFromYouTubeSectionVisibility();
 
     debugLog("Shorts filtering evaluated", {
       enabled, policy, hideNavigation: CONFIG.hideShortsNavigation,
