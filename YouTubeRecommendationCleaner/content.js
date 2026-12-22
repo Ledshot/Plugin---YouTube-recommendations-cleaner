@@ -666,27 +666,34 @@
   }
 
 
-  function getExploreNavigationSection() {
-    const candidates = [
-      ...getPlayablesNavigationLinks(),
-      ...getMoreFromYouTubeNavigationLinks("explore-music"),
-      ...getMoreFromYouTubeNavigationLinks("explore-movies"),
-      ...getMoreFromYouTubeNavigationLinks("explore-live"),
-      ...getMoreFromYouTubeNavigationLinks("explore-gaming"),
-      ...getMoreFromYouTubeNavigationLinks("explore-podcasts"),
-      ...getMoreFromYouTubeNavigationLinks("explore-memberships")
-    ];
-    for (const entry of candidates) {
-      const section = entry.closest("ytd-guide-section-renderer");
-      if (!section) continue;
-      const heading = section.querySelector("#guide-section-title, #title, h3");
-      if ((heading?.textContent || "").trim().toLowerCase() === "explore") return section;
-    }
-    return null;
+  function getMoreNavigationSection() {
+    // Current YouTube markup puts More and its children inside a dedicated
+    // collapsible-section renderer. Hide that renderer, not its outer guide
+    // section (which can contain the rest of the sidebar).
+    const collapsibleSections = [...document.querySelectorAll(
+      "ytd-guide-collapsible-section-entry-renderer"
+    )];
+    const moreCollapsibleSection = collapsibleSections.find(section => {
+      const header = section.querySelector("#header-entry");
+      const endpoint = header?.querySelector("#endpoint");
+      const title = endpoint?.getAttribute("title") ||
+        header?.querySelector("yt-formatted-string.title")?.textContent ||
+        header?.querySelector("yt-formatted-string")?.textContent;
+      return title?.trim().toLowerCase() === "more";
+    });
+
+    if (moreCollapsibleSection) return moreCollapsibleSection;
+
+    // Compatibility with older YouTube layouts that used a standalone
+    // guide-section heading instead of a collapsible More group.
+    return [...document.querySelectorAll("ytd-guide-section-renderer")]
+      .find(section =>
+        section.querySelector("#guide-section-title")?.textContent?.trim().toLowerCase() === "more"
+      ) || null;
   }
 
-  function updateExploreSectionVisibility() {
-    const section = getExploreNavigationSection();
+  function updateMoreSectionVisibility() {
+    const section = getMoreNavigationSection();
     if (!section) return;
     const allHidden = [
       CONFIG.hidePlayablesNavigation,
@@ -695,30 +702,7 @@
       CONFIG.hideExploreLiveNavigation,
       CONFIG.hideExploreGamingNavigation,
       CONFIG.hideExplorePodcastsNavigation,
-      CONFIG.hideExploreMembershipsNavigation
-    ].every(Boolean);
-    section.classList.toggle(HIDDEN_CLASS, allHidden);
-  }
-
-  function getMoreFromYouTubeNavigationSection() {
-    const candidates = [
-      ...getMoreFromYouTubeNavigationLinks("music"),
-      ...getMoreFromYouTubeNavigationLinks("kids"),
-      ...getMoreFromYouTubeNavigationLinks("labs")
-    ];
-    for (const entry of candidates) {
-      const section = entry.closest("ytd-guide-section-renderer");
-      if (!section) continue;
-      const heading = section.querySelector("#guide-section-title, #title, h3");
-      if ((heading?.textContent || "").trim().toLowerCase() === "more from youtube") return section;
-    }
-    return null;
-  }
-
-  function updateMoreFromYouTubeSectionVisibility() {
-    const section = getMoreFromYouTubeNavigationSection();
-    if (!section) return;
-    const allHidden = [
+      CONFIG.hideExploreMembershipsNavigation,
       CONFIG.hideYoutubeMusicNavigation,
       CONFIG.hideYoutubeKidsNavigation,
       CONFIG.hideYoutubeLabsNavigation
@@ -791,8 +775,7 @@
     if (CONFIG.hideYoutubeMusicNavigation) musicLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
     if (CONFIG.hideYoutubeKidsNavigation) kidsLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
     if (CONFIG.hideYoutubeLabsNavigation) labsLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
-    updateExploreSectionVisibility();
-    updateMoreFromYouTubeSectionVisibility();
+    updateMoreSectionVisibility();
 
     debugLog("Shorts filtering evaluated", {
       enabled, policy, hideNavigation: CONFIG.hideShortsNavigation,
@@ -848,9 +831,22 @@
       storedBlockedCounts[category] += pendingBlockedCounts[category];
     });
     pendingBlockedCounts = { videos: 0, shorts: 0, livestreams: 0 };
-    chrome.storage.local.set({
-      blockedRecommendationCounts: { ...storedBlockedCounts }
-    });
+
+    // A content script can outlive the extension context briefly during an
+    // extension reload/update. Treat that specific storage failure as benign.
+    const handleStorageError = error => {
+      if (/extension context invalidated/i.test(error?.message || String(error))) return;
+      console.error("[Recommendation Cleaner] Failed to persist blocked recommendation counts:", error);
+    };
+
+    try {
+      const write = chrome.storage.local.set({
+        blockedRecommendationCounts: { ...storedBlockedCounts }
+      });
+      if (write && typeof write.catch === "function") write.catch(handleStorageError);
+    } catch (error) {
+      handleStorageError(error);
+    }
   }
 
   function recordBlockedRecommendation(card, category) {
@@ -1170,10 +1166,8 @@
       getShortsNavigationLinks,
       getPlayablesNavigationLinks,
       getMoreFromYouTubeNavigationLinks,
-      getExploreNavigationSection,
-      updateExploreSectionVisibility,
-      getMoreFromYouTubeNavigationSection,
-      updateMoreFromYouTubeSectionVisibility,
+      getMoreNavigationSection,
+      updateMoreSectionVisibility,
       applyShortsFiltering,
       median,
       getRecommendationIdentity,
