@@ -666,7 +666,7 @@
   }
 
 
-  function getExploreNavigationSection() {
+  function getMoreNavigationSection() {
     const candidates = [
       ...getPlayablesNavigationLinks(),
       ...getMoreFromYouTubeNavigationLinks("explore-music"),
@@ -680,13 +680,13 @@
       const section = entry.closest("ytd-guide-section-renderer");
       if (!section) continue;
       const heading = section.querySelector("#guide-section-title, #title, h3");
-      if ((heading?.textContent || "").trim().toLowerCase() === "explore") return section;
+      if ((heading?.textContent || "").trim().toLowerCase() === "more") return section;
     }
     return null;
   }
 
-  function updateExploreSectionVisibility() {
-    const section = getExploreNavigationSection();
+  function updateMoreSectionVisibility() {
+    const section = getMoreNavigationSection();
     if (!section) return;
     const allHidden = [
       CONFIG.hidePlayablesNavigation,
@@ -791,7 +791,7 @@
     if (CONFIG.hideYoutubeMusicNavigation) musicLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
     if (CONFIG.hideYoutubeKidsNavigation) kidsLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
     if (CONFIG.hideYoutubeLabsNavigation) labsLinks.forEach(link => link.classList.add(HIDDEN_CLASS));
-    updateExploreSectionVisibility();
+    updateMoreSectionVisibility();
     updateMoreFromYouTubeSectionVisibility();
 
     debugLog("Shorts filtering evaluated", {
@@ -1170,8 +1170,8 @@
       getShortsNavigationLinks,
       getPlayablesNavigationLinks,
       getMoreFromYouTubeNavigationLinks,
-      getExploreNavigationSection,
-      updateExploreSectionVisibility,
+      getMoreNavigationSection,
+      updateMoreSectionVisibility,
       getMoreFromYouTubeNavigationSection,
       updateMoreFromYouTubeSectionVisibility,
       applyShortsFiltering,
