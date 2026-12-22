@@ -668,24 +668,52 @@
 
   function getMoreNavigationSection() {
     const candidates = [
-      ...getPlayablesNavigationLinks(),
+      ...getMoreFromYouTubeNavigationLinks("music"),
+      ...getMoreFromYouTubeNavigationLinks("kids"),
+      ...getMoreFromYouTubeNavigationLinks("labs"),
       ...getMoreFromYouTubeNavigationLinks("explore-music"),
       ...getMoreFromYouTubeNavigationLinks("explore-movies"),
       ...getMoreFromYouTubeNavigationLinks("explore-live"),
       ...getMoreFromYouTubeNavigationLinks("explore-gaming"),
       ...getMoreFromYouTubeNavigationLinks("explore-podcasts"),
       ...getMoreFromYouTubeNavigationLinks("explore-memberships"),
-      ...getMoreFromYouTubeNavigationLinks("music"),
-      ...getMoreFromYouTubeNavigationLinks("kids"),
-      ...getMoreFromYouTubeNavigationLinks("labs")
+      ...getPlayablesNavigationLinks()
     ];
+
+    // YouTube's new More label is a guide entry, not necessarily the
+    // heading of a guide section. Prefer its containing section when it
+    // also contains one or more of the entries managed by this extension.
+    const moreEntry = [...document.querySelectorAll("ytd-guide-entry-renderer")]
+      .find(entry => {
+        const endpoint = entry.querySelector("#endpoint");
+        const title = endpoint?.getAttribute("title") ||
+          entry.querySelector("yt-formatted-string.title")?.textContent ||
+          entry.querySelector("yt-formatted-string")?.textContent;
+        return title?.trim().toLowerCase() === "more";
+      });
+    const moreSection = moreEntry?.closest("ytd-guide-section-renderer");
+
+    const sectionCounts = new Map();
     for (const entry of candidates) {
       const section = entry.closest("ytd-guide-section-renderer");
-      if (!section) continue;
-      const heading = section.querySelector("#guide-section-title, #title, h3");
-      if ((heading?.textContent || "").trim().toLowerCase() === "more") return section;
+      if (section) sectionCounts.set(section, (sectionCounts.get(section) || 0) + 1);
     }
-    return null;
+
+    if (moreSection && sectionCounts.has(moreSection)) return moreSection;
+
+    // Some YouTube layouts no longer expose a section heading (or the
+    // More entry itself). In that case, use the section containing the
+    // greatest number of the known More services instead of relying on
+    // the old "Explore" / "More" heading text.
+    let bestSection = null;
+    let bestCount = 0;
+    for (const [section, count] of sectionCounts) {
+      if (count > bestCount) {
+        bestSection = section;
+        bestCount = count;
+      }
+    }
+    return bestSection || moreSection || null;
   }
 
   function updateMoreSectionVisibility() {
