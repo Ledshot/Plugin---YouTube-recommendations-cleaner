@@ -1165,6 +1165,42 @@ describe("More navigation blocking", () => {
     expect(entry.classList.contains(api.HIDDEN_CLASS)).toBe(true);
   });
 
+  it("hides the More section when the heading has been replaced by a More guide entry", () => {
+    const { section } = addExploreEntry("/feed/music", "Music");
+    section.querySelector("#guide-section-title")?.remove();
+
+    const moreEntry = document.createElement("ytd-guide-entry-renderer");
+    const moreEndpoint = document.createElement("a");
+    moreEndpoint.id = "endpoint";
+    moreEndpoint.setAttribute("title", "More");
+    const moreTitle = document.createElement("yt-formatted-string");
+    moreTitle.className = "title";
+    moreTitle.textContent = "More";
+    moreEndpoint.append(moreTitle);
+    moreEntry.append(moreEndpoint);
+    section.prepend(moreEntry);
+
+    addMoreServiceEntry("/music", "YouTube Music", section);
+    addMoreServiceEntry("/kids", "YouTube Kids", section);
+    addMoreServiceEntry("/labs", "YouTube Labs", section);
+
+    api.applySettings({
+      hidePlayablesNavigation: true,
+      hideExploreMusicNavigation: true,
+      hideExploreMoviesNavigation: true,
+      hideExploreLiveNavigation: true,
+      hideExploreGamingNavigation: true,
+      hideExplorePodcastsNavigation: true,
+      hideExploreMembershipsNavigation: true,
+      hideYoutubeMusicNavigation: true,
+      hideYoutubeKidsNavigation: true,
+      hideYoutubeLabsNavigation: true
+    });
+    api.applyShortsFiltering();
+
+    expect(section.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+
   it("hides the whole More section only when every More item is blocked", () => {
     const { section } = addExploreEntry("/feed/music", "Music");
     const music = addMoreServiceEntry("/music", "YouTube Music", section);
