@@ -667,61 +667,29 @@
 
 
   function getMoreNavigationSection() {
-    const candidates = [
-      ...getMoreFromYouTubeNavigationLinks("music"),
-      ...getMoreFromYouTubeNavigationLinks("kids"),
-      ...getMoreFromYouTubeNavigationLinks("labs"),
-      ...getMoreFromYouTubeNavigationLinks("explore-music"),
-      ...getMoreFromYouTubeNavigationLinks("explore-movies"),
-      ...getMoreFromYouTubeNavigationLinks("explore-live"),
-      ...getMoreFromYouTubeNavigationLinks("explore-gaming"),
-      ...getMoreFromYouTubeNavigationLinks("explore-podcasts"),
-      ...getMoreFromYouTubeNavigationLinks("explore-memberships"),
-      ...getPlayablesNavigationLinks()
-    ];
+    // Current YouTube markup puts More and its children inside a dedicated
+    // collapsible-section renderer. Hide that renderer, not its outer guide
+    // section (which can contain the rest of the sidebar).
+    const collapsibleSections = [...document.querySelectorAll(
+      "ytd-guide-collapsible-section-entry-renderer"
+    )];
+    const moreCollapsibleSection = collapsibleSections.find(section => {
+      const header = section.querySelector("#header-entry");
+      const endpoint = header?.querySelector("#endpoint");
+      const title = endpoint?.getAttribute("title") ||
+        header?.querySelector("yt-formatted-string.title")?.textContent ||
+        header?.querySelector("yt-formatted-string")?.textContent;
+      return title?.trim().toLowerCase() === "more";
+    });
 
-    const moreEntry = [...document.querySelectorAll("ytd-guide-entry-renderer")]
-      .find(entry => {
-        const endpoint = entry.querySelector("#endpoint");
-        const title = endpoint?.getAttribute("title") ||
-          entry.querySelector("yt-formatted-string.title")?.textContent ||
-          entry.querySelector("yt-formatted-string")?.textContent;
-        return title?.trim().toLowerCase() === "more";
-      });
-    const moreSection = moreEntry?.closest("ytd-guide-section-renderer");
+    if (moreCollapsibleSection) return moreCollapsibleSection;
 
-    // Only hide a parent section when it is exclusively the More group.
-    // On some YouTube layouts the closest guide-section-renderer wraps the
-    // entire sidebar; hiding that node would remove Home, Subscriptions, etc.
-    const candidateSections = new Set(candidates
-      .map(entry => entry.closest("ytd-guide-section-renderer"))
-      .filter(Boolean));
-    if (moreSection) candidateSections.add(moreSection);
-
-    for (const section of candidateSections) {
-      const managedEntries = new Set(candidates.filter(entry =>
-        entry.closest("ytd-guide-section-renderer") === section
-      ));
-      const directEntries = [...section.querySelectorAll(":scope > ytd-guide-entry-renderer")];
-      const containsMoreEntry = moreEntry?.closest("ytd-guide-section-renderer") === section;
-      const unrelatedEntries = directEntries.filter(entry =>
-        entry !== moreEntry && !managedEntries.has(entry)
-      );
-
-      if (containsMoreEntry && managedEntries.size > 0 && unrelatedEntries.length === 0) {
-        return section;
-      }
-
-      // Retain support for the legacy heading-based More section, but only
-      // when every guide entry in that section belongs to the managed group.
-      const heading = section.querySelector("#guide-section-title");
-      if (heading?.textContent?.trim().toLowerCase() === "more" &&
-          managedEntries.size > 0 && unrelatedEntries.length === 0) {
-        return section;
-      }
-    }
-
-    return null;
+    // Compatibility with older YouTube layouts that used a standalone
+    // guide-section heading instead of a collapsible More group.
+    return [...document.querySelectorAll("ytd-guide-section-renderer")]
+      .find(section =>
+        section.querySelector("#guide-section-title")?.textContent?.trim().toLowerCase() === "more"
+      ) || null;
   }
 
   function updateMoreSectionVisibility() {
