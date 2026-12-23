@@ -998,6 +998,94 @@ describe("diagnostics and scheduling", () => {
   });
 });
 
+describe("end-screen recommendation filtering", () => {
+  function addEndScreenCard(videoId) {
+    const endScreen = document.createElement("div");
+    endScreen.className = "ytp-endscreen-content";
+    const card = document.createElement("a");
+    card.className = "ytp-videowall-still";
+    card.href = `/watch?v=${videoId}`;
+    endScreen.append(card);
+    document.body.append(endScreen);
+    return card;
+  }
+
+  it("hides an end-screen card when its video was blocked in Watch next", () => {
+    const blockedRecommendation = makeCard();
+    const blockedLink = document.createElement("a");
+    blockedLink.href = "/watch?v=blocked-video";
+    blockedRecommendation.append(blockedLink);
+    blockedRecommendation.classList.add(api.HIDDEN_CLASS);
+    document.body.append(blockedRecommendation);
+
+    const blockedEndScreenCard = addEndScreenCard("blocked-video");
+    const allowedEndScreenCard = addEndScreenCard("allowed-video");
+
+    api.applyEndScreenFiltering();
+
+    expect(blockedEndScreenCard.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(allowedEndScreenCard.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+
+  it("restores an end-screen card when its matching recommendation is no longer blocked", () => {
+    const blockedRecommendation = makeCard();
+    const blockedLink = document.createElement("a");
+    blockedLink.href = "/watch?v=previously-blocked";
+    blockedRecommendation.append(blockedLink);
+    blockedRecommendation.classList.add(api.HIDDEN_CLASS);
+    document.body.append(blockedRecommendation);
+
+    const endScreenCard = addEndScreenCard("previously-blocked");
+    api.applyEndScreenFiltering();
+    expect(endScreenCard.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+
+    blockedRecommendation.classList.remove(api.HIDDEN_CLASS);
+    api.applyEndScreenFiltering();
+    expect(endScreenCard.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+
+  it("filters an end-screen recommendation using its own metadata when it is absent from Watch next", () => {
+    const peerOne = { card: document.createElement("div"), data: { viewsPerDay: 100000 } };
+    const peerTwo = { card: document.createElement("div"), data: { viewsPerDay: 30000 } };
+    const endScreen = document.createElement("div");
+    endScreen.className = "ytp-endscreen-content";
+    const card = document.createElement("a");
+    card.className = "ytp-videowall-still";
+    card.href = "/watch?v=six-flags-video";
+    card.innerText = "Six Flags' $2.4 Billion Theme Park Empire Went Bankrupt\n62 views\n1 day ago";
+    endScreen.append(card);
+    document.body.append(endScreen);
+
+    api.CONFIG.minAgeHours = 1;
+    api.CONFIG.maxAgeDays = 14;
+    api.CONFIG.maxViewsPerDay = 1500;
+    api.CONFIG.relativeMedianFraction = 0.15;
+    api.setEnabledFiltering(true);
+    api.applyEndScreenFiltering([peerOne, peerTwo]);
+
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+
+  it("handles end-screen cards that expose their video ID as a data attribute", () => {
+    const blockedRecommendation = makeCard();
+    blockedRecommendation.setAttribute("video-id", "blocked-data-video");
+    blockedRecommendation.classList.add(api.HIDDEN_CLASS);
+    document.body.append(blockedRecommendation);
+
+    const endScreen = document.createElement("div");
+    endScreen.className = "ytp-endscreen-content";
+    const card = document.createElement("div");
+    card.className = "ytp-videowall-still";
+    card.setAttribute("data-video-id", "blocked-data-video");
+    endScreen.append(card);
+    document.body.append(endScreen);
+
+    api.applyEndScreenFiltering();
+
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+});
+
 describe("evaluate", () => {
   function addSidebar(...cards) {
     const sidebar = document.createElement("ytd-item-section-renderer");

@@ -903,6 +903,74 @@
     return increments;
   }
 
+  function applyEndScreenFiltering(comparisonPopulation = []) {
+    const blockedVideoIds = new Set();
+    const recommendationSelectors = [
+      "yt-lockup-view-model", "ytd-rich-item-renderer", "ytd-video-renderer",
+      "ytd-compact-video-renderer", "ytd-reel-item-renderer", "ytm-shorts-lockup-view-model-v2"
+    ].join(", ");
+
+    document.querySelectorAll(recommendationSelectors).forEach(card => {
+      const hiddenCard = card.classList.contains(HIDDEN_CLASS)
+        ? card
+        : card.closest("." + HIDDEN_CLASS);
+      if (!hiddenCard) return;
+
+      const videoId = getRecommendationIdentity(card);
+      if (videoId) blockedVideoIds.add(videoId);
+    });
+
+    const endScreenCards = document.querySelectorAll(
+      ".ytp-endscreen-content .ytp-videowall-still, " +
+      ".ytp-endscreen-content .ytp-ce-element, " +
+      ".ytp-endscreen-content a[href*='/watch'], " +
+      ".ytp-endscreen-content [data-video-id]"
+    );
+    const processedTargets = new Set();
+
+    endScreenCards.forEach(card => {
+      const target = card.closest(".ytp-videowall-still, .ytp-ce-element") || card;
+      if (processedTargets.has(target)) return;
+      processedTargets.add(target);
+      target.classList.remove(HIDDEN_CLASS);
+
+      const videoId = getRecommendationIdentity(card) || getRecommendationIdentity(target);
+      if (videoId && blockedVideoIds.has(videoId)) {
+        target.classList.add(HIDDEN_CLASS);
+        debugLog("Hid blocked video from end screen by recommendation ID", { videoId });
+        return;
+      }
+
+      // End-screen suggestions can be present even when YouTube has not
+      // rendered the same video in the Watch next list. Evaluate their own
+      // views/age metadata against the Watch next comparison population.
+      if (!enabledfiltering) return;
+      const data = getCardMetadata(target);
+      if (!data || data.ageHours < CONFIG.minAgeHours || data.ageHours > CONFIG.maxAgeDays * 24) return;
+
+      const peers = comparisonPopulation
+        .filter(record => !videoId || getRecommendationIdentity(record.card) !== videoId)
+        .map(record => record.data.viewsPerDay);
+      if (peers.length < 2) return;
+
+      const peerMedian = median(peers);
+      const belowAbsoluteThreshold = data.viewsPerDay < CONFIG.maxViewsPerDay;
+      const belowRelativeThreshold = data.viewsPerDay < peerMedian * CONFIG.relativeMedianFraction;
+      if (belowAbsoluteThreshold && belowRelativeThreshold) {
+        target.classList.add(HIDDEN_CLASS);
+        debugLog("Hid low-performing end-screen recommendation", {
+          videoId,
+          views: data.views,
+          ageHours: Math.round(data.ageHours),
+          viewsPerDay: Math.round(data.viewsPerDay),
+          peerMedian: Math.round(peerMedian)
+        });
+      }
+    });
+
+    return blockedVideoIds;
+  }
+
   function evaluate() {
     scheduled = false;
     if (countedPageUrl !== location.href) {
@@ -951,6 +1019,7 @@
     // The master Filtering switch controls performance-based Watch next filtering only.
     if (!enabledfiltering) {
       countBlockedRecommendations();
+      applyEndScreenFiltering();
       return;
     }
 
@@ -1009,6 +1078,7 @@
       }
     });
     countBlockedRecommendations();
+    applyEndScreenFiltering(comparisonPopulation);
   }
 
   function scheduleEvaluation() {
@@ -1186,6 +1256,7 @@
       getRecommendationIdentity,
       recordBlockedRecommendation,
       countBlockedRecommendations,
+      applyEndScreenFiltering,
       evaluate,
       scheduleEvaluation,
       startObserver,
