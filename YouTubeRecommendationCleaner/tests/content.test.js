@@ -1044,6 +1044,28 @@ describe("end-screen recommendation filtering", () => {
     expect(endScreenCard.classList.contains(api.HIDDEN_CLASS)).toBe(false);
   });
 
+  it("filters an end-screen recommendation using its own metadata when it is absent from Watch next", () => {
+    const peerOne = { card: document.createElement("div"), data: { viewsPerDay: 100000 } };
+    const peerTwo = { card: document.createElement("div"), data: { viewsPerDay: 30000 } };
+    const endScreen = document.createElement("div");
+    endScreen.className = "ytp-endscreen-content";
+    const card = document.createElement("a");
+    card.className = "ytp-videowall-still";
+    card.href = "/watch?v=six-flags-video";
+    card.innerText = "Six Flags' $2.4 Billion Theme Park Empire Went Bankrupt\n62 views\n1 day ago";
+    endScreen.append(card);
+    document.body.append(endScreen);
+
+    api.CONFIG.minAgeHours = 1;
+    api.CONFIG.maxAgeDays = 14;
+    api.CONFIG.maxViewsPerDay = 1500;
+    api.CONFIG.relativeMedianFraction = 0.15;
+    api.setEnabledFiltering(true);
+    api.applyEndScreenFiltering([peerOne, peerTwo]);
+
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+
   it("handles end-screen cards that expose their video ID as a data attribute", () => {
     const blockedRecommendation = makeCard();
     blockedRecommendation.setAttribute("video-id", "blocked-data-video");
