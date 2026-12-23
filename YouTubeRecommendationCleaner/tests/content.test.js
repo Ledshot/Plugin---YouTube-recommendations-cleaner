@@ -1318,4 +1318,25 @@ describe("YouTube service navigation within More", () => {
     const { entry } = addServiceEntry("/custom-kids", "YouTube Kids");
     expect(api.getMoreFromYouTubeNavigationLinks("kids")).toContain(entry);
   });
+
+  it("reapplies the latest saved Explore settings before evaluating navigation", () => {
+    const savedSettings = {
+      hideExploreMusicNavigation: true,
+      hideExploreMoviesNavigation: true,
+      hideExploreLiveNavigation: true,
+      hideExploreGamingNavigation: true,
+      hideExplorePodcastsNavigation: true,
+      hideExploreMembershipsNavigation: true
+    };
+    chrome.storage.local.get.mockImplementation((defaults, callback) => {
+      callback({ ...defaults, ...savedSettings });
+    });
+
+    const onChanged = chrome.storage.onChanged.addListener.mock.calls[0][0];
+    onChanged({ hideExploreMusicNavigation: { newValue: true } }, "local");
+
+    Object.entries(savedSettings).forEach(([key, value]) => {
+      expect(api.CONFIG[key]).toBe(value);
+    });
+  });
 });
