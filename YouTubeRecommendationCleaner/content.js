@@ -44,6 +44,8 @@
   let storedBlockedCounts = { videos: 0, shorts: 0, livestreams: 0 };
   let blockedCountsLoaded = false;
   let pendingBlockedCounts = { videos: 0, shorts: 0, livestreams: 0 };
+  // Ignore older asynchronous storage reads if a newer settings change arrives first.
+  let settingsRevision = 0;
 
   function debugLog(...args) {
     if (enableddebug) console.log("[Recommendation Cleaner]", ...args);
@@ -1041,11 +1043,18 @@
     shortsPolicy: 1,
     hideShortsNavigation: false,
     hidePlayablesNavigation: true,
+    hideExploreMusicNavigation: false,
+    hideExploreMoviesNavigation: false,
+    hideExploreLiveNavigation: false,
+    hideExploreGamingNavigation: false,
+    hideExplorePodcastsNavigation: false,
+    hideExploreMembershipsNavigation: false,
     hideYoutubeMusicNavigation: false,
     hideYoutubeKidsNavigation: false,
     hideYoutubeLabsNavigation: false,
     blockedRecommendationCounts: { videos: 0, shorts: 0, livestreams: 0 }
   }, result => {
+    if (settingsRevision !== 0) return;
     const savedCounts = result.blockedRecommendationCounts || {};
     storedBlockedCounts = {
       videos: Math.max(0, Number(savedCounts.videos) || 0),
@@ -1086,6 +1095,7 @@
       "shortsPolicy", "hideShortsNavigation", "hidePlayablesNavigation", "hideExploreMusicNavigation", "hideExploreMoviesNavigation", "hideExploreLiveNavigation", "hideExploreGamingNavigation", "hideExplorePodcastsNavigation", "hideExploreMembershipsNavigation", "hideYoutubeMusicNavigation", "hideYoutubeKidsNavigation", "hideYoutubeLabsNavigation", "livestreamPolicy", "livestreamWhitelist", "channelWhitelist"
     ];
     if (settingKeys.some(key => changes[key])) {
+      const revision = ++settingsRevision;
       chrome.storage.local.get({
         minAgeHours: 1,
         maxAgeDays: 14,
@@ -1109,14 +1119,17 @@
         livestreamWhitelist: [],
         channelWhitelist: []
       }, settings => {
+        if (revision !== settingsRevision) return;
         applySettings(settings);
         CONFIG.enabledShortsFiltering = settings.enabledShortsFiltering === true;
         CONFIG.shortsPolicy = Math.max(1, Math.min(4, Math.round(Number(settings.shortsPolicy) || 1)));
         CONFIG.hideShortsNavigation = settings.hideShortsNavigation === true;
+        // Evaluate only after the latest settings snapshot has been applied.
+        scheduleEvaluation();
       });
     }
 
-    if (changes.enabledFiltering || settingKeys.some(key => changes[key])) {
+    if (changes.enabledFiltering) {
       scheduleEvaluation();
     }
   });
