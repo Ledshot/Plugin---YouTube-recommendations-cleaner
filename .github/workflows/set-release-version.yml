@@ -32,12 +32,12 @@ jobs:
           const fs = require('fs');
 
           const labels = JSON.parse(process.env.PR_LABELS || '[]');
-          const releaseType = ['major', 'minor', 'patch']
+          const releaseType = ['release', 'major', 'minor', 'patch']
             .find(type => labels.includes(`version:${type}`));
 
           if (!releaseType) {
             throw new Error(
-              'Merged PR must have at least one version label: version:major, version:minor, or version:patch.'
+              'Merged PR must have a version label: version:release, version:major, version:minor, or version:patch.'
             );
           }
 
@@ -46,22 +46,34 @@ jobs:
           const readmePath = 'README.md';
 
           const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-          const current = manifest.version;
+          const currentChromeVersion = manifest.version;
+          const currentDisplayVersion = manifest.version_name || currentChromeVersion;
 
-          // Accept the previous YYMMDD three-part format for migration, then
-          // write Chrome-compatible YY.MMDD four-part versions from now on.
-          const legacyMatch = /^(\d+)\.(\d{6})\.(\d+)$/.exec(current);
-          const currentMatch = /^(\d+)\.(\d{2})\.(\d{4})\.(\d+)$/.exec(current);
+          // Migrate the existing four-part display version, or read the new
+          // six-part Release.Major.YY.MM.DD.Patch version.
+          const legacyMatch = /^(\d+)\.(\d{2})\.(\d{4})\.(\d+)$/.exec(currentDisplayVersion);
+          const displayMatch = /^(\d+)\.(\d+)\.(\d{2})\.(\d{2})\.(\d{2})\.(\d+)$/.exec(currentDisplayVersion);
 
-          if (!legacyMatch && !currentMatch) {
-            throw new Error(`Manifest version "${current}" is not in a supported numeric format.`);
+          if (!legacyMatch && !displayMatch) {
+            throw new Error(`Display version "${currentDisplayVersion}" is not in a supported format.`);
           }
 
-          const major = Number((legacyMatch || currentMatch)[1]);
-          const currentDateCode = legacyMatch
-            ? legacyMatch[2]
-            : `${currentMatch[2]}${currentMatch[3]}`;
-          const currentPatch = Number((legacyMatch || currentMatch)[legacyMatch ? 3 : 4]);
+          let release;
+          let major;
+          let currentDateCode;
+          let currentPatch;
+
+          if (displayMatch) {
+            release = Number(displayMatch[1]);
+            major = Number(displayMatch[2]);
+            currentDateCode = displayMatch.slice(3, 6).join('');
+            currentPatch = Number(displayMatch[6]);
+          } else {
+            release = 0;
+            major = Number(legacyMatch[1]);
+            currentDateCode = `${legacyMatch[2]}${legacyMatch[3]}`;
+            currentPatch = Number(legacyMatch[4]);
+          }
 
           const dateParts = new Intl.DateTimeFormat('en-GB', {
             timeZone: 'Europe/London',
@@ -71,13 +83,21 @@ jobs:
           }).formatToParts(new Date());
 
           const part = type => dateParts.find(item => item.type === type).value;
-          const dateCode = `${part('year')}${part('month')}${part('day')}`;
-          const formatVersion = (majorVersion, date, patch) =>
-            `${majorVersion}.${date.slice(0, 2)}.${date.slice(2)}.${patch}`;
+          const year = part('year');
+          const month = part('month');
+          const day = part('day');
+          const dateCode = `${year}${month}${day}`;
 
-          let nextPatch;
+          let nextRelease = release;
           let nextMajor = major;
+          let nextPatch;
+
           switch (releaseType) {
+            case 'release':
+              nextRelease = release + 1;
+              nextMajor = 0;
+              nextPatch = 0;
+              break;
             case 'major':
               nextMajor = major + 1;
               nextPatch = 0;
@@ -90,18 +110,32 @@ jobs:
               break;
           }
 
-          const nextVersion = formatVersion(nextMajor, dateCode, nextPatch);
-          const components = nextVersion.split('.').map(Number);
-          if (components.some(value => !Number.isInteger(value) || value < 0 || value > 65535)) {
-            throw new Error(`Generated Chrome manifest version "${nextVersion}" has an invalid component.`);
+          // Chrome accepts at most four numeric components, each <= 65535.
+          // Encode day-of-year and the daily patch (0-99) in the final
+          // component, while keeping the full date in version_name.
+          if (nextPatch > 99) {
+            throw new Error('Daily patch number exceeded 99; a new date or release is required.');
           }
 
-          manifest.version = nextVersion;
+          const dayOfYear = Math.floor(
+            (Date.UTC(2000, Number(month) - 1, Number(day)) - Date.UTC(2000, 0, 1)) / 86400000
+          ) + 1;
+          const chromeBuild = dayOfYear * 100 + nextPatch;
+          const nextChromeVersion = `${nextRelease}.${nextMajor}.${year}.${chromeBuild}`;
+          const nextDisplayVersion = `${nextRelease}.${nextMajor}.${year}.${month}.${day}.${nextPatch}`;
+
+          const components = nextChromeVersion.split('.').map(Number);
+          if (components.some(value => !Number.isInteger(value) || value < 0 || value > 65535)) {
+            throw new Error(`Generated Chrome manifest version "${nextChromeVersion}" has an invalid component.`);
+          }
+
+          manifest.version = nextChromeVersion;
+          manifest.version_name = nextDisplayVersion;
           fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 
           for (const path of [popupPath, readmePath]) {
             let text = fs.readFileSync(path, 'utf8');
-            const updated = text.replace(/Version\s+\d+(?:\.\d+){2,3}/, `Version ${nextVersion}`);
+            const updated = text.replace(/Version\s+\d+(?:\.\d+){2,5}/, `Version ${nextDisplayVersion}`);
             if (updated === text) {
               throw new Error(`Could not find a version string to update in ${path}`);
             }
@@ -109,8 +143,9 @@ jobs:
           }
 
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-            `### Release version updated\n\n${current} → **${nextVersion}** (Europe/London date: ${dateCode})\n`);
-          console.log(`Updated version: ${current} -> ${nextVersion}`);
+            `### Release version updated\n\n${currentDisplayVersion} → **${nextDisplayVersion}**\n\nChrome update version: ${currentChromeVersion} → ${nextChromeVersion}\n`);
+          console.log(`Updated display version: ${currentDisplayVersion} -> ${nextDisplayVersion}`);
+          console.log(`Updated Chrome version: ${currentChromeVersion} -> ${nextChromeVersion}`);
           NODE
 
       - name: Commit version updates to main
