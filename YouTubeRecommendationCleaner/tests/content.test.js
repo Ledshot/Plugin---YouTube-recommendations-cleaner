@@ -998,6 +998,72 @@ describe("diagnostics and scheduling", () => {
   });
 });
 
+describe("end-screen recommendation filtering", () => {
+  function addEndScreenCard(videoId) {
+    const endScreen = document.createElement("div");
+    endScreen.className = "ytp-endscreen-content";
+    const card = document.createElement("a");
+    card.className = "ytp-videowall-still";
+    card.href = `/watch?v=${videoId}`;
+    endScreen.append(card);
+    document.body.append(endScreen);
+    return card;
+  }
+
+  it("hides an end-screen card when its video was blocked in Watch next", () => {
+    const blockedRecommendation = makeCard();
+    const blockedLink = document.createElement("a");
+    blockedLink.href = "/watch?v=blocked-video";
+    blockedRecommendation.append(blockedLink);
+    blockedRecommendation.classList.add(api.HIDDEN_CLASS);
+    document.body.append(blockedRecommendation);
+
+    const blockedEndScreenCard = addEndScreenCard("blocked-video");
+    const allowedEndScreenCard = addEndScreenCard("allowed-video");
+
+    api.applyEndScreenFiltering();
+
+    expect(blockedEndScreenCard.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+    expect(allowedEndScreenCard.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+
+  it("restores an end-screen card when its matching recommendation is no longer blocked", () => {
+    const blockedRecommendation = makeCard();
+    const blockedLink = document.createElement("a");
+    blockedLink.href = "/watch?v=previously-blocked";
+    blockedRecommendation.append(blockedLink);
+    blockedRecommendation.classList.add(api.HIDDEN_CLASS);
+    document.body.append(blockedRecommendation);
+
+    const endScreenCard = addEndScreenCard("previously-blocked");
+    api.applyEndScreenFiltering();
+    expect(endScreenCard.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+
+    blockedRecommendation.classList.remove(api.HIDDEN_CLASS);
+    api.applyEndScreenFiltering();
+    expect(endScreenCard.classList.contains(api.HIDDEN_CLASS)).toBe(false);
+  });
+
+  it("handles end-screen cards that expose their video ID as a data attribute", () => {
+    const blockedRecommendation = makeCard();
+    blockedRecommendation.setAttribute("video-id", "blocked-data-video");
+    blockedRecommendation.classList.add(api.HIDDEN_CLASS);
+    document.body.append(blockedRecommendation);
+
+    const endScreen = document.createElement("div");
+    endScreen.className = "ytp-endscreen-content";
+    const card = document.createElement("div");
+    card.className = "ytp-videowall-still";
+    card.setAttribute("data-video-id", "blocked-data-video");
+    endScreen.append(card);
+    document.body.append(endScreen);
+
+    api.applyEndScreenFiltering();
+
+    expect(card.classList.contains(api.HIDDEN_CLASS)).toBe(true);
+  });
+});
+
 describe("evaluate", () => {
   function addSidebar(...cards) {
     const sidebar = document.createElement("ytd-item-section-renderer");
