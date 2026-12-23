@@ -1,6 +1,6 @@
 # YouTube Recommendation Cleaner
 
-Version 0.4.26.12.23.0 — a Chrome extension built with Manifest V3.
+Version 0.4.26.12.23.1 — a Chrome extension built with Manifest V3.
 
 YouTube Recommendation Cleaner adds local controls for reducing low-performing recommendations and unwanted content across YouTube's Homepage, Subscriptions feed, search results, and watch page.
 
