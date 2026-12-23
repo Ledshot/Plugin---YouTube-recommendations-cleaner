@@ -903,6 +903,43 @@
     return increments;
   }
 
+  function applyEndScreenFiltering() {
+    const blockedVideoIds = new Set();
+    const recommendationSelectors = [
+      "yt-lockup-view-model", "ytd-rich-item-renderer", "ytd-video-renderer",
+      "ytd-compact-video-renderer", "ytd-reel-item-renderer", "ytm-shorts-lockup-view-model-v2"
+    ].join(", ");
+
+    document.querySelectorAll(recommendationSelectors).forEach(card => {
+      const hiddenCard = card.classList.contains(HIDDEN_CLASS)
+        ? card
+        : card.closest("." + HIDDEN_CLASS);
+      if (!hiddenCard) return;
+
+      const videoId = getRecommendationIdentity(card);
+      if (videoId) blockedVideoIds.add(videoId);
+    });
+
+    const endScreenCards = document.querySelectorAll(
+      ".ytp-endscreen-content .ytp-videowall-still, " +
+      ".ytp-endscreen-content .ytp-ce-element, " +
+      ".ytp-endscreen-content a[href*='/watch'], " +
+      ".ytp-endscreen-content [data-video-id]"
+    );
+
+    endScreenCards.forEach(card => {
+      const target = card.closest(".ytp-videowall-still, .ytp-ce-element") || card;
+      target.classList.remove(HIDDEN_CLASS);
+      const videoId = getRecommendationIdentity(card);
+      if (videoId && blockedVideoIds.has(videoId)) {
+        target.classList.add(HIDDEN_CLASS);
+        debugLog("Hid blocked video from end screen", { videoId });
+      }
+    });
+
+    return blockedVideoIds;
+  }
+
   function evaluate() {
     scheduled = false;
     if (countedPageUrl !== location.href) {
@@ -951,6 +988,7 @@
     // The master Filtering switch controls performance-based Watch next filtering only.
     if (!enabledfiltering) {
       countBlockedRecommendations();
+      applyEndScreenFiltering();
       return;
     }
 
@@ -1009,6 +1047,7 @@
       }
     });
     countBlockedRecommendations();
+    applyEndScreenFiltering();
   }
 
   function scheduleEvaluation() {
@@ -1186,6 +1225,7 @@
       getRecommendationIdentity,
       recordBlockedRecommendation,
       countBlockedRecommendations,
+      applyEndScreenFiltering,
       evaluate,
       scheduleEvaluation,
       startObserver,
